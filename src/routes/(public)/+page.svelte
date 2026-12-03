@@ -1,230 +1,604 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import Icon from '@iconify/svelte';
+	import Modal from '#lib/components/Modal.svelte';
 	import { PROFILE } from '#lib/constants/profile';
-	import Motd from '#lib/components/terminal/Motd.svelte';
-	import OutputBlock from '#lib/components/terminal/OutputBlock.svelte';
-	import Panel from '#lib/components/terminal/Panel.svelte';
-	import Tag from '#lib/components/terminal/Tag.svelte';
-	import { getTheme, toggleTheme } from '#lib/terminal/theme.svelte';
+	import type { Project, Skill } from '#lib/server/db/schema';
+	import { renderMarkdown } from '#lib/utils/markdown';
+	import { onMount } from 'svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	let hoveredSwatch = $state<string | null>(null);
-
-	const currentTheme = $derived(getTheme());
-	const visibleFeatured = $derived(data.featuredProjects.slice(0, 4));
-	const remainingFeaturedCount = $derived(Math.max(0, data.featuredProjects.length - 4));
+	let projectFilter = $state<'all' | 'featured'>('all');
+	let selectedProject = $state<Project | null>(null);
+	let isModalOpen = $state(false);
+	let copiedEmail = $state(false);
 
 	const description =
 		'Rizki Arkant Pratama (Kantz) - Full-Stack Web Engineer specializing in performant web architecture, TypeScript, and PostgreSQL.';
 
-	const specRows = [
-		{ key: 'roles', value: PROFILE.roles.slice(1).join(', ') },
-		{
-			key: 'education',
-			value: `${PROFILE.education.institution} (${PROFILE.education.status})`
-		},
-		{ key: 'focus', value: 'SvelteKit, TypeScript, PostgreSQL' },
-		{ key: 'location', value: 'Surabaya, ID' }
-	] as const;
+	const CATEGORY_ORDER = ['languages', 'frameworks', 'databases', 'systems'] as const;
 
-	const PALETTE_SWATCHES = [
-		{ label: 'surface', swatchClass: 'bg-term-surface border border-term-border' },
-		{ label: 'danger', swatchClass: 'bg-term-danger' },
-		{ label: 'ok', swatchClass: 'bg-term-ok' },
-		{ label: 'warn', swatchClass: 'bg-term-warn' },
-		{ label: 'info', swatchClass: 'bg-term-info' },
-		{ label: 'special', swatchClass: 'bg-term-special' },
-		{ label: 'accent', swatchClass: 'bg-term-accent' },
-		{ label: 'fg', swatchClass: 'bg-term-fg' }
-	] as const;
+	let featuredCount = $derived(data.projects.filter((p) => p.tier === 1).length);
 
-	function statusRole(status: string): 'ok' | 'warn' | 'muted' {
+	let visibleProjects = $derived(
+		projectFilter === 'featured' ? data.projects.filter((p) => p.tier === 1) : data.projects
+	);
+
+	let groupedSkills = $derived.by(() => {
+		const groups: Record<string, Skill[]> = {};
+		for (const cat of CATEGORY_ORDER) {
+			groups[cat] = [];
+		}
+		for (const skill of data.skills) {
+			const key = skill.category.toLowerCase();
+			if (!groups[key]) groups[key] = [];
+			groups[key].push(skill);
+		}
+		return Object.entries(groups)
+			.filter(([, items]) => items.length > 0)
+			.map(([category, items]) => ({ category, items }));
+	});
+
+	let selectedProjectHtml = $derived(
+		selectedProject ? renderMarkdown(selectedProject.description) : ''
+	);
+
+	function openProjectModal(project: Project) {
+		selectedProject = project;
+		isModalOpen = true;
+	}
+
+	function handleModalClose() {
+		selectedProject = null;
+		isModalOpen = false;
+		if (typeof window !== 'undefined' && window.location.hash.startsWith('#project-')) {
+			history.replaceState(null, '', '#projects');
+		}
+	}
+
+	function syncProjectFromHash() {
+		if (typeof window === 'undefined') return;
+		const hash = window.location.hash;
+		if (!hash.startsWith('#project-')) return;
+		const slug = hash.slice('#project-'.length);
+		const match = data.projects.find((p) => p.slug === slug);
+		if (match) {
+			openProjectModal(match);
+		}
+	}
+
+	onMount(() => {
+		syncProjectFromHash();
+	});
+
+	afterNavigate(() => {
+		syncProjectFromHash();
+	});
+
+	async function copyEmail() {
+		if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+		try {
+			await navigator.clipboard.writeText(PROFILE.email);
+			copiedEmail = true;
+			setTimeout(() => {
+				copiedEmail = false;
+			}, 2000);
+		} catch {
+			// Ignore clipboard permission errors
+		}
+	}
+
+	function statusBadgeClass(status: string): string {
 		const normalized = status.toLowerCase();
-		if (normalized === 'live') return 'ok';
+		if (normalized === 'live') {
+			return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300';
+		}
 		if (normalized === 'wip' || normalized === 'in_progress' || normalized === 'in-progress') {
-			return 'warn';
+			return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300';
 		}
-		return 'muted';
-	}
-
-	function statusBorderClass(status: string): string {
-		const role = statusRole(status);
-		if (role === 'ok') return 'border-t-term-ok';
-		if (role === 'warn') return 'border-t-term-warn';
-		return 'border-t-term-accent';
-	}
-
-	function statusSpotColor(status: string): string {
-		const role = statusRole(status);
-		if (role === 'ok') return 'var(--t-ok)';
-		if (role === 'warn') return 'var(--t-warn)';
-		return 'var(--t-accent)';
-	}
-
-	function handleCardPointerMove(e: PointerEvent) {
-		const el = e.currentTarget as HTMLElement | null;
-		if (!el) return;
-		const rect = el.getBoundingClientRect();
-		el.style.setProperty('--mx', `${Math.round(e.clientX - rect.left)}px`);
-		el.style.setProperty('--my', `${Math.round(e.clientY - rect.top)}px`);
-	}
-
-	function handleQuickThemeToggle(e: MouseEvent) {
-		const target = e.currentTarget as HTMLElement | null;
-		if (e.clientX === 0 && e.clientY === 0 && target) {
-			const rect = target.getBoundingClientRect();
-			toggleTheme(true, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
-			return;
-		}
-		toggleTheme(true, { x: e.clientX, y: e.clientY });
+		return 'border-neutral-200 bg-neutral-100 text-neutral-600 dark:border-neutral-800 dark:bg-neutral-800 dark:text-neutral-400';
 	}
 </script>
 
 <svelte:head>
-	<title>about_me | kantZ Workstation</title>
+	<title>{PROFILE.name} ({PROFILE.alias}) | Full-Stack Web Engineer</title>
 	<meta name="description" content={description} />
-	<meta property="og:title" content="about_me | kantZ Workstation" />
+	<meta property="og:title" content="{PROFILE.name} ({PROFILE.alias})" />
 	<meta property="og:description" content={description} />
 	<meta property="og:image" content="{page.url.origin}/og-default.png" />
 </svelte:head>
 
-<Motd />
-
-<OutputBlock command="about_me">
-	<h1 class="sr-only">about_me</h1>
-
-	<div class="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-6 lg:gap-8 items-start">
-		<div class="space-y-3">
-			<header class="space-y-1">
-				<p class="font-term-mono text-[24px] md:text-[28px] leading-[1.25] font-bold text-term-fg">
-					{PROFILE.name} <span class="text-term-muted font-normal">({PROFILE.alias})</span>
-				</p>
-				<p class="font-term-mono text-[16px] md:text-[18px] leading-[1.45] text-term-accent">
+<div class="space-y-16 sm:space-y-20">
+	<!-- About / Hero -->
+	<section id="about" class="scroll-mt-20 space-y-6">
+		<div class="flex flex-col-reverse gap-6 sm:flex-row sm:items-start sm:justify-between">
+			<div class="space-y-3 max-w-2xl">
+				<p class="font-mono text-xs uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
 					{PROFILE.roles[0]}
 				</p>
-			</header>
+				<h1 class="font-display text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl dark:text-white">
+					{PROFILE.name}
+					<span class="font-normal text-neutral-500 dark:text-neutral-400">({PROFILE.alias})</span>
+				</h1>
+				<p class="text-base leading-relaxed text-neutral-600 dark:text-neutral-300">
+					{PROFILE.bio}
+				</p>
+				<div class="flex flex-wrap items-center gap-3 pt-2">
+					<a
+						href="#projects"
+						class="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+					>
+						<span>View Projects</span>
+						<Icon icon="solar:arrow-down-bold-duotone" class="size-3.5" />
+					</a>
+					<a
+						href="#contact"
+						class="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-neutral-800 transition-colors hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+					>
+						<span>Get in Touch</span>
+					</a>
+				</div>
+			</div>
 
-			<p
-				class="font-term-sans text-[17px] md:text-[18px] leading-[1.65] text-term-fg max-w-[62ch] [text-wrap:pretty]"
-			>
-				{PROFILE.bio}
-			</p>
+			{#if PROFILE.photo}
+				<img
+					src={PROFILE.photo}
+					alt={PROFILE.name}
+					width="112"
+					height="112"
+					class="size-24 sm:size-28 shrink-0 rounded-2xl border border-neutral-200 object-cover dark:border-neutral-800"
+				/>
+			{/if}
 		</div>
 
-		<div class="space-y-3 lg:border-l lg:border-term-border lg:pl-6">
-			<dl class="space-y-1 font-term-mono text-[14px] md:text-[15px] leading-[1.45]">
-				{#each specRows as row (row.key)}
-					<div class="grid grid-cols-[92px_1fr] gap-x-3">
-						<dt class="text-term-muted">{row.key}</dt>
-						<dd class="min-w-0 text-term-fg break-words">{row.value}</dd>
-					</div>
-				{/each}
-			</dl>
+		<dl class="grid grid-cols-1 gap-3 border-y border-neutral-200/80 py-4 text-xs sm:grid-cols-3 dark:border-neutral-800/80">
+			<div>
+				<dt class="font-mono uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Education</dt>
+				<dd class="mt-1 text-neutral-800 dark:text-neutral-200">
+					<a
+						href={PROFILE.education.website}
+						target="_blank"
+						rel="external noopener noreferrer"
+						class="hover:underline"
+					>
+						{PROFILE.education.institution}
+					</a>
+					<span class="block text-neutral-500 dark:text-neutral-400">{PROFILE.education.status}</span>
+				</dd>
+			</div>
+			<div>
+				<dt class="font-mono uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Roles</dt>
+				<dd class="mt-1 text-neutral-800 dark:text-neutral-200">
+					{PROFILE.roles.slice(1).join(' / ')}
+				</dd>
+			</div>
+			<div>
+				<dt class="font-mono uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Location</dt>
+				<dd class="mt-1 text-neutral-800 dark:text-neutral-200">Surabaya, Indonesia</dd>
+			</div>
+		</dl>
+	</section>
 
-			<div class="pt-0.5 flex flex-wrap items-center gap-3">
-				<div
-					class="flex items-center gap-1.5"
-					data-testid="palette-swatches"
-					aria-label="Active terminal palette"
-				>
-					{#each PALETTE_SWATCHES as swatch (swatch.label)}
-						<span
-							title={swatch.label}
-							role="presentation"
-							onmouseenter={() => (hoveredSwatch = swatch.label)}
-							onmouseleave={() => (hoveredSwatch = null)}
-							class="inline-block w-[14px] h-[14px] transition-transform duration-150 hover:scale-125 {swatch.swatchClass}"
-						></span>
-					{/each}
-				</div>
+	<!-- Projects -->
+	<section id="projects" class="scroll-mt-20 space-y-6">
+		<div class="flex flex-wrap items-center justify-between gap-4">
+			<div>
+				<h2 class="font-display text-xl font-bold tracking-tight text-neutral-900 sm:text-2xl dark:text-white">
+					Projects
+				</h2>
+				<p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+					Selected systems, web applications, and architectural case studies.
+				</p>
+			</div>
 
+			<div class="inline-flex rounded-lg border border-neutral-200 bg-white p-1 text-xs dark:border-neutral-800 dark:bg-neutral-900">
 				<button
 					type="button"
-					onclick={handleQuickThemeToggle}
-					aria-label="Toggle active palette ({currentTheme})"
-					class="px-2 py-0.5 border border-term-border bg-term-surface font-term-mono text-[12px] leading-[1.3] text-term-special hover:border-term-special hover:bg-term-special/10 transition-colors duration-150 cursor-pointer"
+					onclick={() => (projectFilter = 'all')}
+					class="rounded-md px-3 py-1 font-medium transition-colors {projectFilter === 'all'
+						? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900'
+						: 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'}"
 				>
-					{hoveredSwatch ? `token: ${hoveredSwatch}` : `palette: ${currentTheme}`}
+					All ({data.projects.length})
+				</button>
+				<button
+					type="button"
+					onclick={() => (projectFilter = 'featured')}
+					class="rounded-md px-3 py-1 font-medium transition-colors {projectFilter === 'featured'
+						? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900'
+						: 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'}"
+				>
+					Featured ({featuredCount})
 				</button>
 			</div>
 		</div>
-	</div>
 
-	<Panel title="featured" titleClass="text-term-accent" paddingClass="p-3 sm:p-3.5" class="mb-0">
-		{#if visibleFeatured.length === 0}
-			<p class="font-term-mono text-[15px] md:text-[17px] leading-[1.55] text-term-muted py-1">
-				no featured projects yet
+		{#if visibleProjects.length === 0}
+			<p class="rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+				No projects available yet.
 			</p>
 		{:else}
-			<ul
-				class="grid grid-cols-1 md:grid-cols-2 {visibleFeatured.length === 3
-					? 'lg:grid-cols-3'
-					: 'lg:grid-cols-4'} gap-3 font-term-mono text-[15px] md:text-[16px] leading-[1.45]"
-			>
-				{#each visibleFeatured as project, idx (project.id)}
-					<li class="flex term-stagger" style="--stagger: {idx};">
-						<a
-							href={resolve('/(public)/projects/[slug]', { slug: project.slug })}
-							onpointermove={handleCardPointerMove}
-							style="--spot-color: {statusSpotColor(project.status)};"
-							class="term-spotlight group flex-1 flex flex-col border border-term-border border-t-2 {statusBorderClass(
-								project.status
-							)} bg-term-surface p-2.5 no-underline"
-						>
-							<div
-								class="relative z-10 flex-1 flex flex-col gap-1 transition-transform duration-150 ease-out group-hover:-translate-y-0.5"
-							>
-								<div class="flex items-center justify-between gap-2 text-[13px] leading-[1.35]">
-									<span class="text-term-muted">T{project.tier}</span>
-									<Tag text={project.status} role={statusRole(project.status)} />
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				{#each visibleProjects as project (project.id)}
+					<article
+						id="project-{project.slug}"
+						class="scroll-mt-24 flex flex-col justify-between rounded-xl border border-neutral-200/90 bg-white p-5 transition-colors hover:border-neutral-300 dark:border-neutral-800/90 dark:bg-neutral-900/70 dark:hover:border-neutral-700"
+					>
+						<div class="space-y-3">
+							<div class="flex items-center justify-between gap-2 text-[11px] font-mono">
+								<div class="flex items-center gap-2">
+									{#if project.tier === 1}
+										<span class="rounded bg-neutral-900 px-1.5 py-0.5 font-semibold text-white dark:bg-white dark:text-neutral-900">
+											Featured
+										</span>
+									{/if}
+									<span class="uppercase text-neutral-500 dark:text-neutral-400">
+										{project.category}
+									</span>
 								</div>
-								<span
-									class="font-bold text-[15px] md:text-[16px] leading-[1.3] text-term-info group-hover:text-term-accent underline group-hover:no-underline line-clamp-2"
-								>
-									{project.title}
+								<span class="rounded border px-2 py-0.5 uppercase {statusBadgeClass(project.status)}">
+									{project.status}
 								</span>
-								<p class="text-[13px] md:text-[14px] leading-[1.4] text-term-muted line-clamp-2">
+							</div>
+
+							<div>
+								<h3 class="font-display text-base font-bold text-neutral-900 dark:text-white">
+									{project.title}
+								</h3>
+								<p class="mt-1 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
 									{project.tagline}
 								</p>
-								{#if project.technologies && project.technologies.length > 0}
-									<div
-										class="mt-auto pt-1 flex items-center gap-1.5 overflow-hidden text-[12px] leading-[1.3] text-term-special"
+							</div>
+
+							{#if project.technologies && project.technologies.length > 0}
+								<div class="flex flex-wrap gap-1.5">
+									{#each project.technologies.slice(0, 5) as tech (tech)}
+										<span class="rounded-md bg-neutral-100 px-2 py-0.5 font-mono text-[11px] text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+											{tech}
+										</span>
+									{/each}
+									{#if project.technologies.length > 5}
+										<span class="px-1 py-0.5 font-mono text-[11px] text-neutral-500">
+											+{project.technologies.length - 5}
+										</span>
+									{/if}
+								</div>
+							{/if}
+						</div>
+
+						<div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-3 text-xs dark:border-neutral-800">
+							<button
+								type="button"
+								onclick={() => openProjectModal(project)}
+								class="inline-flex items-center gap-1 font-semibold text-neutral-900 hover:underline dark:text-white"
+							>
+								<span>Case study</span>
+								<Icon icon="solar:arrow-right-bold-duotone" class="size-3.5" />
+							</button>
+
+							<div class="flex items-center gap-3 text-neutral-500 dark:text-neutral-400">
+								{#if project.liveUrl}
+									<a
+										href={project.liveUrl}
+										target="_blank"
+										rel="external noopener noreferrer"
+										class="inline-flex items-center gap-1 hover:text-neutral-900 dark:hover:text-white"
 									>
-										{#each project.technologies.slice(0, 2) as tech (tech)}
-											<span
-												class="truncate px-1.5 py-0.5 border border-term-border/80 bg-term-bg/60"
-											>
-												{tech}
-											</span>
-										{/each}
-										{#if project.technologies.length > 2}
-											<span class="shrink-0 text-term-muted text-[11px]">
-												+{project.technologies.length - 2}
-											</span>
-										{/if}
-									</div>
+										<span>Live</span>
+										<Icon icon="solar:arrow-right-up-bold-duotone" class="size-3.5" />
+									</a>
+								{/if}
+								{#if project.githubUrl}
+									<a
+										href={project.githubUrl}
+										target="_blank"
+										rel="external noopener noreferrer"
+										class="inline-flex items-center gap-1 hover:text-neutral-900 dark:hover:text-white"
+									>
+										<span>Source</span>
+										<Icon icon="solar:code-bold-duotone" class="size-3.5" />
+									</a>
 								{/if}
 							</div>
-						</a>
+						</div>
+					</article>
+				{/each}
+			</div>
+		{/if}
+	</section>
+
+	<!-- Skills -->
+	<section id="skills" class="scroll-mt-20 space-y-6">
+		<div>
+			<h2 class="font-display text-xl font-bold tracking-tight text-neutral-900 sm:text-2xl dark:text-white">
+				Skills
+			</h2>
+			<p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+				Core languages, frameworks, databases, and systems tooling.
+			</p>
+		</div>
+
+		{#if groupedSkills.length === 0}
+			<p class="text-sm text-neutral-500 dark:text-neutral-400">No skills recorded yet.</p>
+		{:else}
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				{#each groupedSkills as group (group.category)}
+					<div class="rounded-xl border border-neutral-200/90 bg-white p-5 dark:border-neutral-800/90 dark:bg-neutral-900/70">
+						<h3 class="font-mono text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+							{group.category}
+						</h3>
+						<div class="mt-3 flex flex-wrap gap-2">
+							{#each group.items as skill (skill.id)}
+								<span class="rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs font-medium text-neutral-800 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200">
+									{skill.name}
+								</span>
+							{/each}
+						</div>
+					</div>
+				{/each}
+			</div>
+		{/if}
+	</section>
+
+	<!-- Experience -->
+	<section id="experience" class="scroll-mt-20 space-y-6">
+		<div>
+			<h2 class="font-display text-xl font-bold tracking-tight text-neutral-900 sm:text-2xl dark:text-white">
+				Experience
+			</h2>
+			<p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+				Engineering roles, teaching, and product delivery history.
+			</p>
+		</div>
+
+		{#if data.experiences.length === 0}
+			<p class="text-sm text-neutral-500 dark:text-neutral-400">No experience recorded yet.</p>
+		{:else}
+			<ol class="space-y-4">
+				{#each data.experiences as exp (exp.id)}
+					<li class="rounded-xl border border-neutral-200/90 bg-white p-5 dark:border-neutral-800/90 dark:bg-neutral-900/70">
+						<div class="flex flex-wrap items-baseline justify-between gap-2">
+							<h3 class="font-display text-base font-bold text-neutral-900 dark:text-white">
+								{exp.role}
+							</h3>
+							<span class="font-mono text-xs text-neutral-500 dark:text-neutral-400">
+								{exp.period}
+							</span>
+						</div>
+						<p class="mt-0.5 text-xs font-semibold text-neutral-600 dark:text-neutral-300">
+							{exp.company}
+						</p>
+						<p class="mt-2.5 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
+							{exp.description}
+						</p>
+						{#if exp.highlights && exp.highlights.length > 0}
+							<ul class="mt-3 list-disc space-y-1 pl-4 text-xs text-neutral-600 dark:text-neutral-400">
+								{#each exp.highlights as item (item)}
+									<li>{item}</li>
+								{/each}
+							</ul>
+						{/if}
 					</li>
 				{/each}
-			</ul>
-			{#if remainingFeaturedCount > 0}
-				<div class="mt-2 flex justify-end font-term-mono text-[14px] leading-[1.4]">
+			</ol>
+		{/if}
+	</section>
+
+	<!-- Contact -->
+	<section id="contact" class="scroll-mt-20 space-y-6">
+		<div>
+			<h2 class="font-display text-xl font-bold tracking-tight text-neutral-900 sm:text-2xl dark:text-white">
+				Contact
+			</h2>
+			<p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+				Open for full-stack engineering and architecture inquiries.
+			</p>
+		</div>
+
+		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+			<div class="flex items-center justify-between gap-3 rounded-xl border border-neutral-200/90 bg-white p-4 dark:border-neutral-800/90 dark:bg-neutral-900/70">
+				<div class="min-w-0">
+					<p class="font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+						Email
+					</p>
 					<a
-						href={resolve('/(public)/projects')}
-						class="group inline-flex items-center gap-1 text-term-info underline hover:text-term-accent"
+						href="mailto:{PROFILE.email}"
+						class="mt-0.5 block truncate text-sm font-medium text-neutral-900 hover:underline dark:text-white"
 					>
-						<span>+{remainingFeaturedCount} more in projects</span>
-						<span class="inline-block transition-transform duration-150 group-hover:translate-x-0.5"
-							>&gt;</span
-						>
+						{PROFILE.email}
 					</a>
 				</div>
+				<button
+					type="button"
+					onclick={copyEmail}
+					class="shrink-0 rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+				>
+					{copiedEmail ? 'Copied' : 'Copy'}
+				</button>
+			</div>
+
+			<a
+				href={PROFILE.whatsapp.link}
+				target="_blank"
+				rel="external noopener noreferrer"
+				class="flex items-center justify-between gap-3 rounded-xl border border-neutral-200/90 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-neutral-800/90 dark:bg-neutral-900/70 dark:hover:border-neutral-700"
+			>
+				<div>
+					<p class="font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+						WhatsApp
+					</p>
+					<p class="mt-0.5 text-sm font-medium text-neutral-900 dark:text-white">
+						{PROFILE.whatsapp.display}
+					</p>
+				</div>
+				<Icon icon="solar:arrow-right-up-bold-duotone" class="size-4 text-neutral-400" />
+			</a>
+
+			<a
+				href={PROFILE.github.link}
+				target="_blank"
+				rel="external noopener noreferrer"
+				class="flex items-center justify-between gap-3 rounded-xl border border-neutral-200/90 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-neutral-800/90 dark:bg-neutral-900/70 dark:hover:border-neutral-700"
+			>
+				<div>
+					<p class="font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+						GitHub
+					</p>
+					<p class="mt-0.5 text-sm font-medium text-neutral-900 dark:text-white">
+						@{PROFILE.github.username}
+					</p>
+				</div>
+				<Icon icon="solar:arrow-right-up-bold-duotone" class="size-4 text-neutral-400" />
+			</a>
+
+			<a
+				href={PROFILE.instagram.link}
+				target="_blank"
+				rel="external noopener noreferrer"
+				class="flex items-center justify-between gap-3 rounded-xl border border-neutral-200/90 bg-white p-4 transition-colors hover:border-neutral-300 dark:border-neutral-800/90 dark:bg-neutral-900/70 dark:hover:border-neutral-700"
+			>
+				<div>
+					<p class="font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+						Instagram
+					</p>
+					<p class="mt-0.5 text-sm font-medium text-neutral-900 dark:text-white">
+						@{PROFILE.instagram.handle}
+					</p>
+				</div>
+				<Icon icon="solar:arrow-right-up-bold-duotone" class="size-4 text-neutral-400" />
+			</a>
+		</div>
+	</section>
+</div>
+
+<Modal
+	bind:open={isModalOpen}
+	title={selectedProject?.title ?? 'Project'}
+	sizeClass="max-w-2xl"
+	onClose={handleModalClose}
+>
+	{#if selectedProject}
+		<div class="space-y-4">
+			<p class="text-sm text-neutral-600 dark:text-neutral-300">
+				{selectedProject.tagline}
+			</p>
+
+			<div class="flex flex-wrap items-center gap-2 text-xs">
+				<span class="rounded border px-2 py-0.5 font-mono uppercase {statusBadgeClass(selectedProject.status)}">
+					{selectedProject.status}
+				</span>
+				<span class="rounded bg-neutral-100 px-2 py-0.5 font-mono uppercase text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+					{selectedProject.category}
+				</span>
+				{#each selectedProject.technologies as tech (tech)}
+					<span class="rounded bg-neutral-100 px-2 py-0.5 font-mono text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+						{tech}
+					</span>
+				{/each}
+			</div>
+
+			{#if selectedProject.images && selectedProject.images.length > 0}
+				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+					{#each selectedProject.images as imgSrc, i (imgSrc)}
+						<img
+							src={imgSrc}
+							alt="{selectedProject.title} screenshot {i + 1}"
+							loading="lazy"
+							class="w-full rounded-lg border border-neutral-200 object-cover dark:border-neutral-800"
+						/>
+					{/each}
+				</div>
 			{/if}
+
+			{#if selectedProjectHtml}
+				<div class="md-content space-y-3 text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
+					<!-- eslint-disable-next-line svelte/no-at-html-tags -->
+					{@html selectedProjectHtml}
+				</div>
+			{/if}
+		</div>
+	{/if}
+
+	{#snippet footer()}
+		{#if selectedProject?.liveUrl}
+			<a
+				href={selectedProject.liveUrl}
+				target="_blank"
+				rel="external noopener noreferrer"
+				class="rounded-lg bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+			>
+				Open Live
+			</a>
 		{/if}
-	</Panel>
-</OutputBlock>
+		{#if selectedProject?.githubUrl}
+			<a
+				href={selectedProject.githubUrl}
+				target="_blank"
+				rel="external noopener noreferrer"
+				class="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+			>
+				View Source
+			</a>
+		{/if}
+		<button
+			type="button"
+			onclick={handleModalClose}
+			class="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+		>
+			Close
+		</button>
+	{/snippet}
+</Modal>
+
+<style>
+	.md-content :global(h3),
+	.md-content :global(h4) {
+		font-weight: 700;
+		color: inherit;
+		margin-top: 1rem;
+	}
+	.md-content :global(h3) {
+		font-size: 1rem;
+	}
+	.md-content :global(h4) {
+		font-size: 0.875rem;
+	}
+	.md-content :global(ul),
+	.md-content :global(ol) {
+		padding-left: 1.25rem;
+	}
+	.md-content :global(ul) {
+		list-style-type: disc;
+	}
+	.md-content :global(ol) {
+		list-style-type: decimal;
+	}
+	.md-content :global(code) {
+		font-family: var(--font-mono);
+		font-size: 0.8125rem;
+		padding: 0.1rem 0.3rem;
+		border-radius: 0.25rem;
+		background-color: rgb(115 115 115 / 0.14);
+	}
+	.md-content :global(pre) {
+		overflow-x: auto;
+		padding: 0.75rem;
+		border-radius: 0.5rem;
+		background-color: rgb(115 115 115 / 0.12);
+	}
+	.md-content :global(pre code) {
+		padding: 0;
+		background-color: transparent;
+	}
+	.md-content :global(blockquote) {
+		border-left: 2px solid rgb(115 115 115 / 0.4);
+		padding-left: 0.75rem;
+		opacity: 0.85;
+	}
+	.md-content :global(a) {
+		text-decoration: underline;
+	}
+</style>

@@ -3,38 +3,46 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>%sveltekit.status% | kantZ Workstation</title>
+		<title>%sveltekit.status% | Kantz Portfolio</title>
 		<style>
 			:root {
-				color-scheme: dark;
+				color-scheme: light dark;
 			}
 			body {
 				margin: 0;
-				padding: 24px 16px;
-				background: #080808;
-				color: #bdbdbd;
-				font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+				padding: 48px 16px;
+				background: #fafafa;
+				color: #171717;
+				font: 15px/1.6 system-ui, -apple-system, sans-serif;
+			}
+			@media (prefers-color-scheme: dark) {
+				body {
+					background: #0a0a0a;
+					color: #f5f5f5;
+				}
 			}
 			main {
-				max-width: 72ch;
+				max-width: 560px;
 				margin: 0 auto;
 			}
-			.p {
-				color: #80a0ff;
+			h1 {
+				font-size: 1.5rem;
+				margin: 0 0 0.5rem;
 			}
-			.err {
-				color: #ff5454;
+			p {
+				margin: 0 0 1rem;
+				opacity: 0.75;
 			}
 			a {
-				color: #79dac8;
+				color: inherit;
 			}
 		</style>
 	</head>
 	<body>
 		<main>
-			<p><span class="p">$</span> status %sveltekit.status%</p>
-			<p class="err">%sveltekit.error.message%</p>
-			<p><a href="/">return to about_me</a></p>
+			<h1>Error %sveltekit.status%</h1>
+			<p>%sveltekit.error.message%</p>
+			<a href="/">Return to home</a>
 		</main>
 	</body>
 </html>

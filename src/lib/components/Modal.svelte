@@ -5,12 +5,14 @@
 	let {
 		open = $bindable(false),
 		title = '',
+		sizeClass = 'max-w-lg',
 		children,
 		footer,
 		onClose
 	}: {
 		open?: boolean;
 		title?: string;
+		sizeClass?: string;
 		children?: Snippet;
 		footer?: Snippet;
 		onClose?: () => void;
@@ -42,7 +44,7 @@
 	bind:this={dialogEl}
 	onclose={handleClose}
 	onclick={handleBackdropClick}
-	class="m-auto max-w-lg w-[calc(100%-2rem)] rounded-2xl border border-neutral-200 bg-white p-0 shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-xs dark:border-neutral-800 dark:bg-neutral-900 dark:text-white"
+	class="m-auto {sizeClass} w-[calc(100%-2rem)] max-h-[85vh] overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-0 shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-xs dark:border-neutral-800 dark:bg-neutral-900 dark:text-white"
 >
 	<div class="flex items-center justify-between border-b border-neutral-200 px-6 py-4 dark:border-neutral-800">
 		<h3 class="text-base font-semibold text-neutral-900 dark:text-white">{title}</h3>

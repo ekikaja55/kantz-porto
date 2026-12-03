@@ -6,11 +6,6 @@ import adapter from '@sveltejs/adapter-vercel';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
-	define: {
-		__APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.0.1'),
-		__COMMIT__: JSON.stringify((process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev').slice(0, 7)),
-		__BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10))
-	},
 	plugins: [
 		enhancedImages(),
 		tailwindcss(),

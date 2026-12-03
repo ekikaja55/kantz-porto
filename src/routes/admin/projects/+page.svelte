@@ -251,7 +251,7 @@
 							<td class="py-3.5 px-4 text-right">
 								<div class="inline-flex items-center gap-1.5">
 									<a
-										href={resolve('/(public)/projects/[slug]', { slug: project.slug })}
+										href={`${resolve('/(public)')}#project-${project.slug}`}
 										target="_blank"
 										rel="external noopener noreferrer"
 										title="View live case study"
