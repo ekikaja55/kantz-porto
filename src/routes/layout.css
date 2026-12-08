@@ -1,26 +1,207 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 @plugin '@tailwindcss/forms';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@import '@fontsource-variable/plus-jakarta-sans/index.css';
-@import '@fontsource/syne/index.css';
-@import '@fontsource/geist-mono/index.css';
+@import "@fontsource/instrument-serif/index.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource-variable/geist/index.css";
+@import "@fontsource/geist-mono/index.css";
 
 @theme {
-	--font-sans: 'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-	--font-display: 'Syne', var(--font-sans);
-	--font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Fonts */
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Palette (dark-only, public) */
+  --color-canvas: #0c0a09;
+  --color-surface: #151311; /* Obsidian Ink */
+  --color-line: #2a2321;
+  --color-fg: #eed3ba; /* Almond Hearth */
+  --color-muted: #9a8776;
+  --color-plum: #4b262f; /* Velvet Curfew */
+  --color-accent: #d63a2f;
+  --color-teal: #2a8577;
+
+  /* Easing */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer base {
-	html {
-		scroll-behavior: smooth;
-	}
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+  html:has(.public-shell),
+  body:has(.public-shell) {
+    background-color: var(--color-canvas);
+    color-scheme: dark;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
 
-	@media (prefers-reduced-motion: reduce) {
-		html {
-			scroll-behavior: auto;
-		}
-	}
+/* Hanya untuk halaman publik */
+@layer components {
+  .public-shell {
+    background-color: var(--color-canvas);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+  .public-shell ::selection {
+    background: var(--color-accent);
+    color: var(--color-canvas);
+  }
+  .public-shell :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+  /* Typography scale */
+  .display-xl {
+    font-family: var(--font-display);
+    font-size: clamp(5.25rem, 21vw, 15.5rem);
+    line-height: 0.88;
+    letter-spacing: -0.035em;
+  }
+  .display-lg {
+    font-family: var(--font-display);
+    font-size: clamp(2.75rem, 8vw, 6.5rem);
+    line-height: 1;
+    letter-spacing: -0.025em;
+  }
+  .display-md {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4.5vw, 3.5rem);
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+  }
+  .display-sm {
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: clamp(0.75rem, 0.9vw, 0.875rem);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    line-height: 1.6;
+    color: var(--color-muted);
+  }
+  .body-lg {
+    font-size: clamp(1.125rem, 1.6vw, 1.5rem);
+    line-height: 1.7;
+    max-width: 52ch;
+  }
+  .body {
+    font-size: clamp(1rem, 1.15vw, 1.125rem);
+    line-height: 1.75;
+  }
+
+  /* Layout */
+  .wrap {
+    width: 100%;
+    max-width: 1680px;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 768px) {
+    .wrap {
+      padding-inline: 3rem;
+    }
+  }
+  @media (min-width: 1280px) {
+    .wrap {
+      padding-inline: 5rem;
+    }
+  }
+  .section {
+    padding-block: 7rem;
+  }
+  @media (min-width: 768px) {
+    .section {
+      padding-block: 11rem;
+    }
+  }
+
+  .reveal-line {
+    position: relative;
+  }
+  .reveal-line::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 1px;
+    background-color: var(--color-line);
+  }
+
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition:
+        opacity 0.6s var(--ease-out-expo) var(--reveal-delay, 0ms),
+        transform 0.6s var(--ease-out-expo) var(--reveal-delay, 0ms);
+    }
+    .reveal.is-visible {
+      opacity: 1;
+      transform: none;
+    }
+
+    .reveal-mask {
+      opacity: 0;
+      transform: translateY(14px);
+      clip-path: inset(0 0 100% 0);
+      transition:
+        opacity 0.55s var(--ease-out-expo) var(--reveal-delay, 0ms),
+        transform 0.68s var(--ease-out-expo) var(--reveal-delay, 0ms),
+        clip-path 0.68s var(--ease-out-expo) var(--reveal-delay, 0ms);
+    }
+    .reveal-mask.is-visible {
+      opacity: 1;
+      transform: none;
+      clip-path: inset(-0.2em -0.05em -0.32em -0.05em);
+    }
+
+    .reveal-line::before {
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 0.72s var(--ease-out-expo) var(--reveal-delay, 0ms);
+    }
+    .reveal-line.is-visible::before {
+      transform: scaleX(1);
+    }
+  }
+
+  .link-line {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size 0.4s var(--ease-out-expo);
+  }
+  .link-line:hover,
+  .link-line:focus-visible {
+    background-size: 100% 1px;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 350ms;
+  animation-timing-function: var(--ease-out-expo);
+}
+::view-transition-group(project-poster) {
+  animation-duration: 600ms;
+  animation-timing-function: var(--ease-out-expo);
 }

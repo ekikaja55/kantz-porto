@@ -1,6 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" fill="#080808"/>
-  <rect x="1" y="1" width="30" height="30" stroke="#323437" stroke-width="2"/>
-  <path d="M7 10L14.5 16L7 22" stroke="#80a0ff" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter"/>
-  <rect x="17" y="19.5" width="8" height="3.2" fill="#79dac8"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <radialGradient id="stage" cx="50%" cy="46%" r="62%">
+      <stop offset="0%" stop-color="#4b262f" stop-opacity="0.72" />
+      <stop offset="55%" stop-color="#d63a2f" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#0c0a09" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0c0a09" />
+  <rect width="64" height="64" rx="14" fill="url(#stage)" />
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" stroke="#2a2321" stroke-width="1.5" />
+  <!-- Crisp bespoke serif K monogram -->
+  <path
+    d="M17 15h9v2.2h-2.4v14.1L35.4 17.2h-2.9V15h10.8v2.2h-2.9L28.7 30.8 40.8 46.8h3V49H31.8v-2.2h3.1L25.5 34.4l-1.9 2.2v10.2H26V49h-9v-2.2h2.4V17.2H17V15Z"
+    fill="#eed3ba"
+  />
+  <!-- Signature crimson theater dot -->
+  <circle cx="48.5" cy="44.5" r="4.5" fill="#d63a2f" />
 </svg>

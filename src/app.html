@@ -1,12 +1,238 @@
 <!doctype html>
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		%sveltekit.head%
-	</head>
-	<body data-sveltekit-preload-data="hover" class="bg-neutral-50 text-neutral-900 transition-colors duration-200 dark:bg-neutral-950 dark:text-neutral-100 font-sans antialiased">
-		<div style="display: contents">%sveltekit.body%</div>
-	</body>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0c0a09" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        var p = location.pathname;
+        var reduced =
+          window.matchMedia &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (
+          reduced ||
+          p === "/admin" ||
+          p.indexOf("/admin/") === 0 ||
+          p === "/login" ||
+          p.indexOf("/login/") === 0
+        ) {
+          document.documentElement.setAttribute("data-intro", "skip");
+          return;
+        }
+        var done = false;
+        var skip = function () {
+          if (done) return;
+          done = true;
+          document.documentElement.setAttribute("data-intro", "skip");
+          window.dispatchEvent(new CustomEvent("kantz:intro-skip"));
+          cleanup();
+        };
+        var onKey = function (e) {
+          if (e.key === "Escape" || e.key === "Enter" || e.key === " ") skip();
+        };
+        var onClick = function () {
+          skip();
+        };
+        var cleanup = function () {
+          window.removeEventListener("keydown", onKey);
+          window.removeEventListener("click", onClick);
+        };
+        window.addEventListener("keydown", onKey);
+        window.addEventListener("click", onClick);
+        window.setTimeout(function () {
+          done = true;
+          cleanup();
+        }, 2850);
+      })();
+    </script>
+    <style>
+      @property --r {
+        syntax: "<length>";
+        initial-value: 0px;
+        inherits: true;
+      }
+      html[data-intro="skip"] #intro {
+        display: none;
+      }
+      #intro {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        cursor: pointer;
+        pointer-events: auto;
+        animation:
+          intro-iris 1.25s cubic-bezier(0.76, 0, 0.24, 1) 1.55s forwards,
+          intro-hide 0s linear 2.85s forwards;
+      }
+      #intro .veil {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background:
+          radial-gradient(
+            ellipse 68% 54% at 50% 46%,
+            rgba(75, 38, 47, 0.34) 0%,
+            rgba(214, 58, 47, 0.08) 38%,
+            rgba(12, 10, 9, 0) 72%
+          ),
+          #0c0a09;
+        -webkit-mask-image: radial-gradient(
+          circle at 50% 50%,
+          transparent var(--r),
+          #000 calc(var(--r) + 1px)
+        );
+        mask-image: radial-gradient(
+          circle at 50% 50%,
+          transparent var(--r),
+          #000 calc(var(--r) + 1px)
+        );
+      }
+      #intro .stage {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: clamp(1.75rem, 4vmin, 2.75rem);
+      }
+      #intro .curtain-axis {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: clamp(12rem, 42vw, 32rem);
+        height: 1px;
+        translate: -50% -50%;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(238, 211, 186, 0.38) 25%,
+          rgba(238, 211, 186, 0.72) 50%,
+          rgba(238, 211, 186, 0.38) 75%,
+          transparent 100%
+        );
+        transform: scaleX(0);
+        transform-origin: center;
+        animation: intro-line 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.25s forwards;
+      }
+      #intro .sun-wrap {
+        position: relative;
+        z-index: 1;
+        width: clamp(7.5rem, 20vmin, 12.5rem);
+        height: clamp(7.5rem, 20vmin, 12.5rem);
+        display: grid;
+        place-items: center;
+      }
+      #intro .sun-halo {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg);
+      }
+      #intro .sun-halo circle {
+        fill: none;
+        stroke-width: 1.1;
+      }
+      #intro .sun-halo .track {
+        stroke: rgba(238, 211, 186, 0.16);
+      }
+      #intro .sun-halo .arc {
+        stroke: #eed3ba;
+        stroke-dasharray: 289;
+        stroke-dashoffset: 289;
+        animation: intro-arc 1.38s cubic-bezier(0.22, 1, 0.36, 1) 0.15s forwards;
+      }
+      #intro .sun-halo .inner {
+        stroke: rgba(214, 58, 47, 0.42);
+        stroke-dasharray: 232;
+        stroke-dashoffset: 232;
+        animation: intro-arc-inner 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.32s forwards;
+      }
+      #intro .sun {
+        width: clamp(4.75rem, 12.5vmin, 7.75rem);
+        height: clamp(4.75rem, 12.5vmin, 7.75rem);
+        border-radius: 50%;
+        background: radial-gradient(circle at 38% 36%, #e45044 0%, #d63a2f 60%, #a52720 100%);
+        transform: scale(0);
+        animation: intro-pop 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.12s forwards;
+      }
+      #intro .ring {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: calc(var(--r) * 2);
+        height: calc(var(--r) * 2);
+        translate: -50% -50%;
+        border: 3px solid #d63a2f;
+        border-radius: 50%;
+        box-sizing: border-box;
+        opacity: 0;
+        animation: intro-show 0s linear 1.55s forwards;
+      }
+      @keyframes intro-iris {
+        to {
+          --r: 150vmax;
+        }
+      }
+      @keyframes intro-pop {
+        to {
+          transform: scale(1);
+        }
+      }
+      @keyframes intro-arc {
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes intro-arc-inner {
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+      @keyframes intro-line {
+        to {
+          transform: scaleX(1);
+        }
+      }
+      @keyframes intro-show {
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes intro-hide {
+        to {
+          visibility: hidden;
+          pointer-events: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #intro {
+          display: none;
+        }
+      }
+    </style>
+    %sveltekit.head%
+  </head>
+  <body data-sveltekit-preload-data="hover" class="antialiased">
+    <div id="intro" aria-hidden="true">
+      <div class="veil">
+        <div class="stage">
+          <div class="curtain-axis"></div>
+          <div class="sun-wrap">
+            <svg class="sun-halo" viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="track" cx="50" cy="50" r="46" />
+              <circle class="arc" cx="50" cy="50" r="46" />
+              <circle class="inner" cx="50" cy="50" r="37" />
+            </svg>
+            <div class="sun"></div>
+          </div>
+        </div>
+      </div>
+      <div class="ring"></div>
+    </div>
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
 </html>

@@ -1,0 +1,107 @@
+<script module lang="ts">
+	export interface NavLinkItem {
+		readonly id: string;
+		readonly num: string;
+		readonly label: string;
+		readonly activeClass: string;
+	}
+</script>
+
+<script lang="ts">
+	import { afterNavigate } from '$app/navigation';
+	import { onMount } from 'svelte';
+	import { publicNav } from '#lib/stores/public-nav.svelte';
+	import SiteNavDesktop from './SiteNavDesktop.svelte';
+	import SiteNavMobile from './SiteNavMobile.svelte';
+
+	const LINKS: readonly NavLinkItem[] = [
+		{ id: 'projects', num: '01', label: 'Work', activeClass: 'bg-plum text-fg' },
+		{ id: 'skills', num: '02', label: 'Skills', activeClass: 'bg-teal text-canvas' },
+		{ id: 'experience', num: '03', label: 'Experience', activeClass: 'bg-fg text-canvas' },
+		{ id: 'contact', num: '04', label: 'Contact', activeClass: 'bg-accent text-canvas' }
+	];
+
+	let active = $state('');
+	let time = $state('');
+	let progress = $state(0);
+
+	let pct = $derived(String(Math.round(progress * 100)).padStart(3, '0'));
+
+	let sectionObserver: IntersectionObserver | null = null;
+
+	function observeSections() {
+		sectionObserver?.disconnect();
+		sectionObserver = new IntersectionObserver(
+			(entries) => {
+				for (const e of entries) {
+					if (e.isIntersecting) {
+						active = e.target.id === 'about' || e.target.id === 'cover' ? '' : e.target.id;
+					}
+				}
+			},
+			{ rootMargin: '-42% 0px -50% 0px' }
+		);
+		for (const id of ['cover', 'about', ...LINKS.map((l) => l.id)]) {
+			const el = document.getElementById(id);
+			if (el) sectionObserver.observe(el);
+		}
+	}
+
+	onMount(() => {
+		const fmt = new Intl.DateTimeFormat('en-GB', {
+			hour: '2-digit',
+			minute: '2-digit',
+			hour12: false,
+			timeZone: 'Asia/Jakarta'
+		});
+		const tick = () => (time = fmt.format(new Date()));
+		tick();
+		const timer = window.setInterval(tick, 30_000);
+
+		observeSections();
+
+		let raf = 0;
+		const onScroll = () => {
+			if (raf) return;
+			raf = window.requestAnimationFrame(() => {
+				raf = 0;
+				const max = document.documentElement.scrollHeight - window.innerHeight;
+				progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+			});
+		};
+		window.addEventListener('scroll', onScroll, { passive: true });
+		window.addEventListener('resize', onScroll, { passive: true });
+		onScroll();
+
+		return () => {
+			window.clearInterval(timer);
+			sectionObserver?.disconnect();
+			window.removeEventListener('scroll', onScroll);
+			window.removeEventListener('resize', onScroll);
+			if (raf) window.cancelAnimationFrame(raf);
+		};
+	});
+
+	afterNavigate(() => {
+		publicNav.sidebarOpen = false;
+		observeSections();
+	});
+</script>
+
+<SiteNavDesktop
+	links={LINKS}
+	{active}
+	{progress}
+	{pct}
+	{time}
+	hidden={publicNav.navHidden}
+/>
+
+<SiteNavMobile
+	links={LINKS}
+	{active}
+	{progress}
+	{pct}
+	{time}
+	hidden={publicNav.navHidden}
+/>
