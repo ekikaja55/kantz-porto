@@ -41,7 +41,7 @@
 		<div class="flex flex-wrap items-end gap-x-6 gap-y-3">
 			<a
 				href="mailto:{PROFILE.email}"
-				class="reveal-mask display-lg md:display-md break-all hover:text-accent"
+				class="reveal-mask display-md lg:display-md break-all hover:text-accent"
 				use:reveal={{ variant: 'mask' }}
 			>
 				{PROFILE.email}
