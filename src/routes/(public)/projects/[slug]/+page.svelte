@@ -133,10 +133,10 @@
 				</div>
 			</div>
 
-			<div class="my-auto grid items-end gap-12 py-12 md:grid-cols-12 md:gap-14 md:py-16">
-				<div class="md:col-span-8">
+			<div class="my-auto grid grid-cols-1 items-end gap-12 py-12 md:grid-cols-12 md:gap-14 md:py-16">
+				<div class="min-w-0 md:col-span-8">
 					<h1
-						class="reveal-mask font-display leading-[0.9] tracking-[-0.035em] text-balance text-fg text-[clamp(3.25rem,10vw,8.5rem)]"
+						class="reveal-mask break-words font-display leading-[0.9] tracking-[-0.035em] text-balance text-fg text-[clamp(2.5rem,10vw,8.5rem)]"
 						use:reveal={{ variant: 'mask' }}
 					>
 						{project.title}
@@ -204,8 +204,8 @@
 			</div>
 
 			{#if project.technologies?.length}
-				<div class="border-t border-line/80 pt-5">
-					<p class="eyebrow normal-case tracking-wide !text-fg/75">
+				<div class="min-w-0 border-t border-line/80 pt-5">
+					<p class="eyebrow break-words normal-case tracking-wide !text-fg/75">
 						{project.technologies.join(' · ')}
 					</p>
 				</div>
@@ -289,8 +289,8 @@
 
 	<!-- ACT III: Program Notes (Sticky Specification Rail + Case Study) -->
 	<section class="py-20 md:py-32" aria-label="Project details and case study">
-		<div class="wrap grid gap-14 md:grid-cols-12 md:gap-16">
-			<aside class="md:col-span-4">
+		<div class="wrap grid grid-cols-1 gap-14 md:grid-cols-12 md:gap-16">
+			<aside class="min-w-0 md:col-span-4">
 				<dl class="space-y-8 border-t border-line pt-6 md:sticky md:top-14">
 					<div>
 						<dt class="eyebrow">Status</dt>
@@ -307,7 +307,7 @@
 
 					<div class="border-t border-line/70 pt-6">
 						<dt class="eyebrow">Stack</dt>
-						<dd class="mt-2.5 text-base leading-relaxed text-fg/85">
+						<dd class="mt-2.5 break-words text-base leading-relaxed text-fg/85">
 							{project.technologies?.join(', ') || '-'}
 						</dd>
 					</div>
@@ -343,19 +343,19 @@
 				</dl>
 			</aside>
 
-			<div class="md:col-span-8">
+			<div class="min-w-0 md:col-span-8">
 				{#if data.html}
-					<div class="border-t border-line pt-6">
+					<div class="min-w-0 border-t border-line pt-6">
 						<h2 class="reveal-mask display-md mb-10" use:reveal={{ variant: 'mask' }}>
 							Program Notes
 						</h2>
-						<div class="md-content">
+						<div class="md-content min-w-0 max-w-full">
 							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 							{@html data.html}
 						</div>
 					</div>
 				{:else}
-					<div class="border-t border-line pt-6">
+					<div class="min-w-0 border-t border-line pt-6">
 						<h2 class="display-md">Overview</h2>
 						<p class="body-lg mt-6 max-w-[58ch] text-muted">{project.tagline}</p>
 					</div>
@@ -369,11 +369,11 @@
 		class="border-t border-line/70"
 		aria-label="Project navigation"
 	>
-		<div class="wrap grid md:grid-cols-2">
+		<div class="wrap grid grid-cols-1 md:grid-cols-2">
 			{#if data.prev}
 				<a
 					href={resolve('/(public)/projects/[slug]', { slug: data.prev.slug })}
-					class="group relative flex flex-col justify-between overflow-hidden border-b border-line/70 py-12 transition-colors hover:bg-plum/20 md:border-b-0 md:border-r md:py-16 md:pr-10"
+					class="group relative flex min-w-0 flex-col justify-between overflow-hidden border-b border-line/70 py-12 transition-colors hover:bg-plum/20 md:border-b-0 md:border-r md:py-16 md:pr-10"
 				>
 					<span class="eyebrow inline-flex items-center gap-2">
 						<svg
@@ -402,7 +402,7 @@
 			{#if data.next}
 				<a
 					href={resolve('/(public)/projects/[slug]', { slug: data.next.slug })}
-					class="group relative flex flex-col items-start justify-between overflow-hidden py-12 transition-colors hover:bg-plum/20 md:items-end md:py-16 md:pl-10 md:text-right"
+					class="group relative flex min-w-0 flex-col items-start justify-between overflow-hidden py-12 transition-colors hover:bg-plum/20 md:items-end md:py-16 md:pl-10 md:text-right"
 				>
 					<span class="eyebrow inline-flex items-center gap-2">
 						<span>Next Act</span>
@@ -486,7 +486,10 @@
 
 <style>
 	.md-content {
-		font-size: clamp(1.0625rem, 1.25vw, 1.25rem);
+		min-width: 0;
+		max-width: 100%;
+		overflow-wrap: break-word;
+		font-size: clamp(1rem, 1.25vw, 1.25rem);
 		line-height: 1.8;
 		color: color-mix(in srgb, var(--color-fg) 86%, transparent);
 	}
@@ -563,10 +566,14 @@
 		padding: 0.1rem 0.35rem;
 		background: var(--color-surface);
 		border: 1px solid var(--color-line);
+		overflow-wrap: anywhere;
+		word-break: break-word;
 	}
 	.md-content :global(pre) {
+		max-width: 100%;
 		overflow-x: auto;
-		padding: 1.125rem 1.25rem;
+		-webkit-overflow-scrolling: touch;
+		padding: 1rem 1.125rem;
 		background: var(--color-surface);
 		border: 1px solid var(--color-line);
 		font-size: 0.875rem;
@@ -577,8 +584,11 @@
 		padding: 0;
 		border: 0;
 		background: transparent;
+		overflow-wrap: normal;
+		word-break: normal;
 	}
 	.md-content :global(div:has(> table)) {
+		max-width: 100%;
 		overflow-x: auto;
 		margin-block: 2rem;
 		border: 1px solid var(--color-line);
@@ -610,6 +620,18 @@
 		padding: 0.875rem 1.125rem;
 		border-bottom: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
 		vertical-align: top;
+		overflow-wrap: break-word;
+	}
+	@media (max-width: 639px) {
+		.md-content :global(table) {
+			min-width: 34rem;
+			font-size: 0.875rem;
+			line-height: 1.55;
+		}
+		.md-content :global(th),
+		.md-content :global(td) {
+			padding: 0.7rem 0.875rem;
+		}
 	}
 	.md-content :global(tbody tr:last-child td) {
 		border-bottom: 0;
@@ -623,5 +645,6 @@
 		color: var(--color-accent);
 		text-decoration: underline;
 		text-underline-offset: 4px;
+		overflow-wrap: anywhere;
 	}
 </style>
