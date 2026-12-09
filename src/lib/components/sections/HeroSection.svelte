@@ -24,29 +24,13 @@
 	<div
 		class="wrap relative z-10 flex min-h-[100dvh] flex-col justify-end pb-16 pt-52 md:pb-24 md:pt-32"
 	>
-		<p class="eyebrow mb-6 inline-flex items-center gap-2.5 !text-fg/90 md:mb-8 md:!text-muted">
-			<span class="size-1.5 shrink-0 bg-accent" aria-hidden="true"></span>
-			<span>{PROFILE.roles[0]} · Surabaya, ID</span>
-		</p>
-
 		<h1 class="display-xl">
 			{firstName}<br />
 			<span class="italic text-accent">{middleName}</span>
 		</h1>
 
-		<div class="mt-14 grid gap-10 border-t border-line/80 pt-8 md:mt-16 md:grid-cols-12 md:gap-12">
-			<p class="body-lg text-fg/90 md:col-span-7">{PROFILE.bio}</p>
-
-			<dl class="eyebrow grid grid-cols-1 gap-6 sm:grid-cols-2 md:col-span-4 md:col-start-9 md:grid-cols-1">
-				<div>
-					<dt class="text-muted">Education</dt>
-					<dd class="mt-1.5 text-fg">{PROFILE.education.institution}</dd>
-				</div>
-				<div>
-					<dt class="text-muted">Status</dt>
-					<dd class="mt-1.5 text-fg">{PROFILE.education.status}</dd>
-				</div>
-			</dl>
+		<div class="mt-10 max-w-2xl border-t border-line/70 pt-7 md:mt-12">
+			<p class="body-lg text-fg/90">{PROFILE.bio}</p>
 		</div>
 
 		<div class="mt-12 flex flex-wrap items-center gap-x-6 gap-y-5 md:mt-14">

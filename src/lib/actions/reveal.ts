@@ -15,13 +15,13 @@ function getObserver(): IntersectionObserver | null {
 		sharedObserver = new IntersectionObserver(
 			(entries) => {
 				for (const entry of entries) {
-					if (entry.isIntersecting) {
+					if (entry.isIntersecting || entry.intersectionRatio > 0) {
 						entry.target.classList.add('is-visible');
 						sharedObserver?.unobserve(entry.target);
 					}
 				}
 			},
-			{ rootMargin: '0px 0px -4% 0px', threshold: 0.05 }
+			{ rootMargin: '0px', threshold: 0 }
 		);
 	}
 	return sharedObserver;
@@ -45,6 +45,20 @@ export function reveal(node: HTMLElement, opts: RevealOptions = {}) {
 	if (!observer || reduced) {
 		node.classList.add('is-visible');
 		return {};
+	}
+
+	// If already within the viewport on mount (e.g., above-the-fold title on /projects/[slug]),
+	// trigger on the next frame so it never waits for a scroll event.
+	const rect = node.getBoundingClientRect();
+	if (rect.top < window.innerHeight && rect.bottom > 0) {
+		const rafId = window.requestAnimationFrame(() => {
+			node.classList.add('is-visible');
+		});
+		return {
+			destroy() {
+				window.cancelAnimationFrame(rafId);
+			}
+		};
 	}
 
 	observer.observe(node);

@@ -9,6 +9,7 @@
 		progress,
 		pct,
 		time,
+		isAuthenticated = false,
 		hidden = false
 	}: {
 		links: readonly NavLinkItem[];
@@ -16,10 +17,12 @@
 		progress: number;
 		pct: string;
 		time: string;
+		isAuthenticated?: boolean;
 		hidden?: boolean;
 	} = $props();
 
 	const home = resolve('/(public)');
+	const adminUrl = resolve('/admin');
 	let open = $state(false);
 
 	let activeLabel = $derived(links.find((l) => l.id === active)?.label ?? 'Menu');
@@ -161,6 +164,16 @@
 					</span>
 				</a>
 			{/each}
+			{#if isAuthenticated}
+				<a
+					href={adminUrl}
+					onclick={closeSheet}
+					class="flex items-baseline justify-between border-b border-line/80 px-2 py-3.5 text-fg transition-colors hover:bg-surface"
+				>
+					<span class="font-display text-3xl leading-none text-accent">Dashboard</span>
+					<span class="font-mono text-xs tracking-widest text-accent">CMS</span>
+				</a>
+			{/if}
 		</nav>
 
 		<div class="mt-4 grid grid-cols-2 gap-2.5">

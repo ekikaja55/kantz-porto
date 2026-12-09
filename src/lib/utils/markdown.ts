@@ -14,6 +14,59 @@ function escapeHtml(str: string): string {
 		.replace(/'/g, '&#39;');
 }
 
+function isHorizontalRule(trimmed: string): boolean {
+	return /^([-*_])(?:\s*\1){2,}$/.test(trimmed);
+}
+
+function isTableSeparator(trimmed: string): boolean {
+	if (!trimmed.includes('-')) return false;
+	if (!trimmed.includes('|')) {
+		return /^:?-{3,}:?$/.test(trimmed);
+	}
+	const cells = splitTableRow(trimmed);
+	return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+}
+
+function splitTableRow(trimmed: string): string[] {
+	let line = trimmed;
+	if (line.startsWith('|')) line = line.slice(1);
+	if (line.endsWith('|') && !line.endsWith('\\|')) line = line.slice(0, -1);
+
+	const cells: string[] = [];
+	let current = '';
+	for (let i = 0; i < line.length; i++) {
+		if (line[i] === '\\' && line[i + 1] === '|') {
+			current += '|';
+			i++;
+		} else if (line[i] === '|') {
+			cells.push(current.trim());
+			current = '';
+		} else {
+			current += line[i];
+		}
+	}
+	cells.push(current.trim());
+	return cells;
+}
+
+function getMinHeadingLevel(lines: string[]): number {
+	let inFence = false;
+	let minLevel = 6;
+	for (const rawLine of lines) {
+		const trimmed = rawLine.trim();
+		if (trimmed.startsWith('```')) {
+			inFence = !inFence;
+			continue;
+		}
+		if (inFence) continue;
+		const match = trimmed.match(/^(#{1,6})\s+/);
+		if (match) {
+			minLevel = Math.min(minLevel, match[1].length);
+		}
+	}
+	return minLevel;
+}
+
 export function renderMarkdown(raw: string): string {
 	if (!raw || !raw.trim()) return '';
 
@@ -22,6 +75,8 @@ export function renderMarkdown(raw: string): string {
 
 	// 2. Line-by-line block parsing
 	const lines = escaped.split(/\r?\n/);
+	const minHeadingLevel = getMinHeadingLevel(lines);
+	const headingShift = minHeadingLevel < 3 ? 3 - minHeadingLevel : 0;
 	const output: string[] = [];
 
 	let inFence = false;
@@ -52,6 +107,15 @@ export function renderMarkdown(raw: string): string {
 		}
 	}
 
+	function flushFence() {
+		while (fenceLines.length > 0 && fenceLines[fenceLines.length - 1].trim() === '') {
+			fenceLines.pop();
+		}
+		const formattedLines = fenceLines.map((l) => `<span>${l}</span>`).join('\n');
+		output.push(`<pre tabindex="0"><code>${formattedLines}</code></pre>`);
+		fenceLines.length = 0;
+	}
+
 	for (let i = 0; i < lines.length; i++) {
 		const rawLine = lines[i];
 		const trimmed = rawLine.trim();
@@ -65,9 +129,7 @@ export function renderMarkdown(raw: string): string {
 				fenceLines.length = 0;
 			} else {
 				inFence = false;
-				const formattedLines = fenceLines.map((l) => `<span>${l}</span>`).join('\n');
-				output.push(`<pre tabindex="0"><code>${formattedLines}</code></pre>`);
-				fenceLines.length = 0;
+				flushFence();
 			}
 			continue;
 		}
@@ -94,36 +156,60 @@ export function renderMarkdown(raw: string): string {
 			closeBlockquote();
 		}
 
-		// Headings: #, ## demoted to h3; ### -> h3; #### -> h4
-		const h4Match = trimmed.match(/^####\s+(.*)$/);
-		if (h4Match) {
+		// GFM pipe table: header line + separator line
+		if (
+			trimmed.includes('|') &&
+			i + 1 < lines.length &&
+			isTableSeparator(lines[i + 1].trim())
+		) {
 			closeList();
-			const content = parseInline(h4Match[1]);
-			output.push(`<h4>${content}</h4>`);
+			const headers = splitTableRow(trimmed);
+			const colCount = headers.length;
+			const theadCells = headers.map((cell) => `<th>${parseInline(cell)}</th>`).join('');
+			const bodyRows: string[] = [];
+
+			// Advance past separator line
+			i += 2;
+			while (i < lines.length) {
+				const rowTrimmed = lines[i].trim();
+				if (
+					!rowTrimmed ||
+					!rowTrimmed.includes('|') ||
+					rowTrimmed.startsWith('```') ||
+					rowTrimmed.startsWith('&gt;') ||
+					/^#{1,6}\s+/.test(rowTrimmed) ||
+					isHorizontalRule(rowTrimmed)
+				) {
+					i--;
+					break;
+				}
+				const cells = splitTableRow(rowTrimmed);
+				const normalized = Array.from({ length: colCount }, (_, idx) => cells[idx] ?? '');
+				const rowHtml = normalized.map((cell) => `<td>${parseInline(cell)}</td>`).join('');
+				bodyRows.push(`<tr>${rowHtml}</tr>`);
+				i++;
+			}
+
+			const tbody = bodyRows.length > 0 ? `\n<tbody>\n${bodyRows.join('\n')}\n</tbody>` : '';
+			output.push(`<div><table>\n<thead><tr>${theadCells}</tr></thead>${tbody}\n</table></div>`);
 			continue;
 		}
 
-		const h3Match = trimmed.match(/^###\s+(.*)$/);
-		if (h3Match) {
+		// Horizontal rule: ---, ***, ___
+		if (isHorizontalRule(trimmed)) {
 			closeList();
-			const content = parseInline(h3Match[1]);
-			output.push(`<h3>${content}</h3>`);
+			output.push('<hr>');
 			continue;
 		}
 
-		const h2Match = trimmed.match(/^##\s+(.*)$/);
-		if (h2Match) {
+		// Headings: adaptively demoted below h2 ("Program Notes") while preserving hierarchy
+		const headingMatch = trimmed.match(/^(#{1,6})\s+(.*)$/);
+		if (headingMatch) {
 			closeList();
-			const content = parseInline(h2Match[1]);
-			output.push(`<h3>${content}</h3>`);
-			continue;
-		}
-
-		const h1Match = trimmed.match(/^#\s+(.*)$/);
-		if (h1Match) {
-			closeList();
-			const content = parseInline(h1Match[1]);
-			output.push(`<h3>${content}</h3>`);
+			const level = headingMatch[1].length;
+			const targetLevel = Math.min(6, Math.max(3, level + headingShift));
+			const content = parseInline(headingMatch[2]);
+			output.push(`<h${targetLevel}>${content}</h${targetLevel}>`);
 			continue;
 		}
 
@@ -164,8 +250,7 @@ export function renderMarkdown(raw: string): string {
 	}
 
 	if (inFence) {
-		const formattedLines = fenceLines.map((l) => `<span>${l}</span>`).join('\n');
-		output.push(`<pre tabindex="0"><code>${formattedLines}</code></pre>`);
+		flushFence();
 	}
 
 	closeList();

@@ -139,4 +139,41 @@ describe('renderMarkdown', () => {
 			'<ul>\n<li>item A</li>\n<li>item B</li>\n</ul>\n<ol>\n<li>num 1</li>\n<li>num 2</li>\n</ol>'
 		);
 	});
+
+	it('renders horizontal rules instead of literal --- paragraphs', () => {
+		const raw = 'Above\n\n---\n\nBelow\n\n***\n\n___';
+		const out = renderMarkdown(raw);
+		expect(out).toBe('<p>Above</p>\n<hr>\n<p>Below</p>\n<hr>\n<hr>');
+	});
+
+	it('renders GFM pipe tables with inline formatting and XSS escaping', () => {
+		const raw = [
+			'| Layer | Technology | Responsibility |',
+			'| --- | --- | --- |',
+			'| **Framework & UI** | `Svelte 5` | SSR & <script>x</script> |',
+			'| **Auth** | Better Auth | Session guard |'
+		].join('\n');
+		const out = renderMarkdown(raw);
+		expect(out).toContain('<div><table>');
+		expect(out).toContain('<thead><tr><th>Layer</th><th>Technology</th><th>Responsibility</th></tr></thead>');
+		expect(out).toContain(
+			'<tr><td><strong>Framework &amp; UI</strong></td><td><code>Svelte 5</code></td><td>SSR &amp; &lt;script&gt;x&lt;/script&gt;</td></tr>'
+		);
+		expect(out).toContain('<tr><td><strong>Auth</strong></td><td>Better Auth</td><td>Session guard</td></tr>');
+		expect(out).not.toContain('<script>');
+	});
+
+	it('preserves relative heading hierarchy when h1, h2, and h3 appear together', () => {
+		const raw = '# Case Study\n\n## 1. Architecture\n\n### Stack Overview';
+		const out = renderMarkdown(raw);
+		expect(out).toBe('<h3>Case Study</h3>\n<h4>1. Architecture</h4>\n<h5>Stack Overview</h5>');
+	});
+
+	it('trims trailing empty lines inside fenced code blocks', () => {
+		const raw = '```text\n/ -> home\n/admin -> cms\n\n```';
+		const out = renderMarkdown(raw);
+		expect(out).toBe(
+			'<pre tabindex="0"><code><span>/ -&gt; home</span>\n<span>/admin -&gt; cms</span></code></pre>'
+		);
+	});
 });

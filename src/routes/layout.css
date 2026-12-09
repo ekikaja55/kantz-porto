@@ -160,17 +160,15 @@
 
     .reveal-mask {
       opacity: 0;
-      transform: translateY(14px);
-      clip-path: inset(0 0 100% 0);
+      transform: translateY(22px);
       transition:
-        opacity 0.55s var(--ease-out-expo) var(--reveal-delay, 0ms),
-        transform 0.68s var(--ease-out-expo) var(--reveal-delay, 0ms),
-        clip-path 0.68s var(--ease-out-expo) var(--reveal-delay, 0ms);
+        opacity 0.65s var(--ease-out-expo) var(--reveal-delay, 0ms),
+        transform 0.72s var(--ease-out-expo) var(--reveal-delay, 0ms),
+        color 0.2s ease;
     }
     .reveal-mask.is-visible {
       opacity: 1;
       transform: none;
-      clip-path: inset(-0.2em -0.05em -0.32em -0.05em);
     }
 
     .reveal-line::before {

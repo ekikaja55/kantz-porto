@@ -24,5 +24,8 @@ vite.config.ts.timestamp-*
 # Playwright
 test-results
 .playwright-mcp
-*.png
+/*.png
+!static/**/*.png
 /refrences
+
+/pdf-generator

@@ -12,6 +12,7 @@
 	let images = $derived(project.images ?? []);
 	let heroImage = $derived(images[0] ?? null);
 	let galleryImages = $derived(images.slice(1));
+	let ogImage = $derived(project.images?.[0] ?? `${page.url.origin}/og-default.png`);
 
 	const pad = (n: number) => String(n).padStart(2, '0');
 	const home = resolve('/(public)');
@@ -76,13 +77,14 @@
 	<meta property="og:url" content={page.url.href} />
 	<meta property="og:title" content="{project.title} — {PROFILE.alias}." />
 	<meta property="og:description" content={project.tagline} />
-	<meta property="og:image" content={project.images?.[0] ?? `${page.url.origin}/og-default.png`} />
+	<meta property="og:image" content={ogImage} />
+	<meta property="og:image:secure_url" content={ogImage} />
 	<meta property="og:image:alt" content="{project.title} — Case study by {PROFILE.alias}" />
 
 	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="twitter:title" content="{project.title} — {PROFILE.alias}." />
 	<meta name="twitter:description" content={project.tagline} />
-	<meta name="twitter:image" content={project.images?.[0] ?? `${page.url.origin}/og-default.png`} />
+	<meta name="twitter:image" content={ogImage} />
 </svelte:head>
 
 <article class="relative">
@@ -347,7 +349,7 @@
 						<h2 class="reveal-mask display-md mb-10" use:reveal={{ variant: 'mask' }}>
 							Program Notes
 						</h2>
-						<div class="md-content max-w-[65ch]">
+						<div class="md-content">
 							<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 							{@html data.html}
 						</div>
@@ -491,19 +493,45 @@
 	.md-content :global(> * + *) {
 		margin-top: 1.5rem;
 	}
+	.md-content :global(> :first-child) {
+		margin-top: 0;
+	}
+	.md-content :global(p),
+	.md-content :global(ul),
+	.md-content :global(ol),
+	.md-content :global(blockquote),
+	.md-content :global(h3),
+	.md-content :global(h4),
+	.md-content :global(h5) {
+		max-width: 65ch;
+	}
 	.md-content :global(h3) {
 		font-family: var(--font-display);
-		font-size: clamp(1.85rem, 3vw, 2.6rem);
-		line-height: 1.1;
-		margin-top: 3.5rem;
+		font-size: clamp(1.9rem, 3vw, 2.65rem);
+		line-height: 1.08;
+		margin-top: 3.25rem;
 		color: var(--color-fg);
 	}
 	.md-content :global(h4) {
 		font-family: var(--font-display);
-		font-size: clamp(1.4rem, 2vw, 1.85rem);
+		font-size: clamp(1.45rem, 2.2vw, 2rem);
 		line-height: 1.15;
 		margin-top: 2.5rem;
 		color: var(--color-fg);
+	}
+	.md-content :global(h5) {
+		font-family: var(--font-sans);
+		font-size: clamp(1.0625rem, 1.35vw, 1.25rem);
+		font-weight: 600;
+		letter-spacing: -0.01em;
+		line-height: 1.35;
+		margin-top: 2rem;
+		color: var(--color-fg);
+	}
+	.md-content :global(hr) {
+		border: 0;
+		border-top: 1px solid var(--color-line);
+		margin-block: 3rem;
 	}
 	.md-content :global(ul),
 	.md-content :global(ol) {
@@ -515,12 +543,19 @@
 	.md-content :global(ol) {
 		list-style: decimal;
 	}
+	.md-content :global(li::marker) {
+		color: var(--color-accent);
+	}
 	.md-content :global(li + li) {
 		margin-top: 0.75rem;
 	}
 	.md-content :global(strong) {
 		color: var(--color-fg);
 		font-weight: 600;
+	}
+	.md-content :global(em) {
+		font-style: italic;
+		color: var(--color-fg);
 	}
 	.md-content :global(code) {
 		font-family: var(--font-mono);
@@ -531,14 +566,53 @@
 	}
 	.md-content :global(pre) {
 		overflow-x: auto;
-		padding: 1rem;
+		padding: 1.125rem 1.25rem;
 		background: var(--color-surface);
 		border: 1px solid var(--color-line);
+		font-size: 0.875rem;
+		line-height: 1.65;
 	}
 	.md-content :global(pre code) {
+		display: block;
 		padding: 0;
 		border: 0;
 		background: transparent;
+	}
+	.md-content :global(div:has(> table)) {
+		overflow-x: auto;
+		margin-block: 2rem;
+		border: 1px solid var(--color-line);
+		background: var(--color-surface);
+		-webkit-overflow-scrolling: touch;
+	}
+	.md-content :global(table) {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.9375rem;
+		line-height: 1.65;
+		text-align: left;
+	}
+	.md-content :global(thead) {
+		border-bottom: 1px solid var(--color-line);
+		background: color-mix(in srgb, var(--color-canvas) 45%, transparent);
+	}
+	.md-content :global(th) {
+		font-family: var(--font-mono);
+		font-size: 0.75rem;
+		font-weight: 500;
+		text-transform: uppercase;
+		letter-spacing: 0.1em;
+		color: var(--color-muted);
+		padding: 0.875rem 1.125rem;
+		white-space: nowrap;
+	}
+	.md-content :global(td) {
+		padding: 0.875rem 1.125rem;
+		border-bottom: 1px solid color-mix(in srgb, var(--color-line) 70%, transparent);
+		vertical-align: top;
+	}
+	.md-content :global(tbody tr:last-child td) {
+		border-bottom: 0;
 	}
 	.md-content :global(blockquote) {
 		border-left: 2px solid var(--color-accent);

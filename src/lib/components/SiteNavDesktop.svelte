@@ -10,6 +10,7 @@
 		progress,
 		pct,
 		time,
+		isAuthenticated = false,
 		hidden = false
 	}: {
 		links: readonly NavLinkItem[];
@@ -17,10 +18,12 @@
 		progress: number;
 		pct: string;
 		time: string;
+		isAuthenticated?: boolean;
 		hidden?: boolean;
 	} = $props();
 
 	const home = resolve('/(public)');
+	const adminUrl = resolve('/admin');
 
 	function toggleSidebar() {
 		publicNav.sidebarOpen = !publicNav.sidebarOpen;
@@ -107,6 +110,20 @@
 							</span>
 						</a>
 					{/each}
+					{#if isAuthenticated}
+						<a
+							href={adminUrl}
+							onclick={closeSidebar}
+							class="group flex items-baseline justify-between border-b border-line px-3 py-4 text-fg transition-colors hover:bg-surface"
+						>
+							<span class="font-display text-3xl leading-none tracking-tight text-accent">
+								Dashboard
+							</span>
+							<span class="font-mono text-xs tracking-widest text-accent">
+								CMS
+							</span>
+						</a>
+					{/if}
 				</nav>
 			</div>
 
@@ -209,6 +226,29 @@
 				<span class="font-mono text-xs font-medium tabular-nums tracking-wider text-fg">
 					{pct}%
 				</span>
+				{#if isAuthenticated}
+					<a
+						href={adminUrl}
+						tabindex={hidden ? -1 : 0}
+						title="Admin Dashboard"
+						aria-label="Admin Dashboard"
+						class="grid size-12 place-items-center border border-accent/70 text-accent transition-colors hover:border-accent hover:bg-accent hover:!text-canvas"
+					>
+						<svg
+							viewBox="0 0 20 20"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.5"
+							class="size-4.5"
+							aria-hidden="true"
+						>
+							<rect x="3" y="3" width="5.5" height="5.5" />
+							<rect x="11.5" y="3" width="5.5" height="5.5" />
+							<rect x="3" y="11.5" width="5.5" height="5.5" />
+							<rect x="11.5" y="11.5" width="5.5" height="5.5" />
+						</svg>
+					</a>
+				{/if}
 				<a
 					href={PROFILE.cv.en}
 					download

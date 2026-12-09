@@ -24,6 +24,7 @@
 	let active = $state('');
 	let time = $state('');
 	let progress = $state(0);
+	let isAuthenticated = $state(false);
 
 	let pct = $derived(String(Math.round(progress * 100)).padStart(3, '0'));
 
@@ -73,7 +74,23 @@
 		window.addEventListener('resize', onScroll, { passive: true });
 		onScroll();
 
+		const authController = new AbortController();
+		fetch('/api/auth/get-session', {
+			credentials: 'same-origin',
+			signal: authController.signal
+		})
+			.then((res) => (res.ok ? res.json() : null))
+			.then((payload: unknown) => {
+				isAuthenticated = Boolean(
+					payload && typeof payload === 'object' && 'user' in payload && payload.user
+				);
+			})
+			.catch(() => {
+				// Ignore abort or offline errors on optional session check
+			});
+
 		return () => {
+			authController.abort();
 			window.clearInterval(timer);
 			sectionObserver?.disconnect();
 			window.removeEventListener('scroll', onScroll);
@@ -94,6 +111,7 @@
 	{progress}
 	{pct}
 	{time}
+	{isAuthenticated}
 	hidden={publicNav.navHidden}
 />
 
@@ -103,5 +121,6 @@
 	{progress}
 	{pct}
 	{time}
+	{isAuthenticated}
 	hidden={publicNav.navHidden}
 />
