@@ -43,11 +43,16 @@ const handleAnalytics: Handle = async ({ event, resolve }) => {
 
 const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	const { pathname } = event.url;
+
+	// Delegate `/api/auth/*` directly to Better Auth without a redundant pre-lookup
+	if (pathname.startsWith('/api/auth')) {
+		return svelteKitHandler({ event, resolve, auth, building });
+	}
+
 	const isAuthScoped =
 		pathname.startsWith('/admin') ||
 		pathname === '/login' ||
 		pathname.startsWith('/login/') ||
-		pathname.startsWith('/api/auth') ||
 		pathname === '/api/upload' ||
 		pathname.startsWith('/api/upload/');
 

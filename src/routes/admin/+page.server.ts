@@ -1,11 +1,13 @@
 import { redirect, fail } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { auth } from '#lib/server/auth';
+import { auth, clearAdminHintCookie } from '#lib/server/auth';
 import { getAnalyticsSummary } from '#lib/server/redis';
 import {
 	getAdminProjects,
+	getProjectById,
 	toggleProjectPublished,
-	deleteProject
+	deleteProject,
+	revalidateProjectRoutes
 } from '#lib/server/projects';
 import type { PageServerLoad, Actions } from './$types';
 
@@ -22,7 +24,7 @@ export const load: PageServerLoad = async () => {
 };
 
 export const actions: Actions = {
-	logout: async ({ request }) => {
+	logout: async ({ request, cookies }) => {
 		try {
 			await auth.api.signOut({
 				headers: request.headers
@@ -31,10 +33,11 @@ export const actions: Actions = {
 			console.warn('[Logout Error]', err instanceof Error ? err.message : err);
 		}
 
+		clearAdminHintCookie(cookies);
 		redirect(303, resolve('/login'));
 	},
 
-	togglePublished: async ({ request }) => {
+	togglePublished: async ({ request, url }) => {
 		const formData = await request.formData();
 		const id = formData.get('id')?.toString();
 
@@ -47,10 +50,11 @@ export const actions: Actions = {
 			return fail(404, { error: 'Project not found' });
 		}
 
+		await revalidateProjectRoutes(url.origin, [updated.slug]);
 		return { success: true };
 	},
 
-	deleteProject: async ({ request }) => {
+	deleteProject: async ({ request, url }) => {
 		const formData = await request.formData();
 		const id = formData.get('id')?.toString();
 
@@ -58,11 +62,13 @@ export const actions: Actions = {
 			return fail(400, { error: 'Missing project id' });
 		}
 
+		const existing = await getProjectById(id);
 		const success = await deleteProject(id);
 		if (!success) {
 			return fail(404, { error: 'Failed to delete project or project not found' });
 		}
 
+		await revalidateProjectRoutes(url.origin, existing ? [existing.slug] : []);
 		return { success: true };
 	}
 };

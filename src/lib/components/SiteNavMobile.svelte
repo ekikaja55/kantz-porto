@@ -170,8 +170,8 @@
 					onclick={closeSheet}
 					class="flex items-baseline justify-between border-b border-line/80 px-2 py-3.5 text-fg transition-colors hover:bg-surface"
 				>
-					<span class="font-display text-3xl leading-none text-accent">Dashboard</span>
-					<span class="font-mono text-xs tracking-widest text-accent">CMS</span>
+					<span class="font-display text-3xl leading-none">Dashboard</span>
+					<span class="font-mono text-xs tracking-widest text-accent">05</span>
 				</a>
 			{/if}
 		</nav>

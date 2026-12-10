@@ -1,10 +1,10 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { createProject } from '#lib/server/projects';
+import { createProject, revalidateProjectRoutes } from '#lib/server/projects';
 import type { Actions } from './$types';
 
 export const actions: Actions = {
-	default: async ({ request }) => {
+	default: async ({ request, url }) => {
 		const formData = await request.formData();
 
 		const title = formData.get('title')?.toString().trim();
@@ -17,7 +17,6 @@ export const actions: Actions = {
 		const techInput = formData.get('technologies')?.toString().trim() || '';
 		const liveUrl = formData.get('liveUrl')?.toString().trim() || null;
 		const githubUrl = formData.get('githubUrl')?.toString().trim() || null;
-		const orderIndex = parseInt(formData.get('orderIndex')?.toString() || '0', 10);
 		const isPublished = formData.get('isPublished') === 'true';
 
 		const imagesRaw = formData.get('images')?.toString();
@@ -34,7 +33,7 @@ export const actions: Actions = {
 		if (!title || !slug || !tagline || !description) {
 			return fail(400, {
 				error: 'Title, slug, tagline, and case study description are required.',
-				values: { title, slug, tagline, description, category, tier, status, techInput, liveUrl, githubUrl, orderIndex, isPublished }
+				values: { title, slug, tagline, description, category, tier, status, techInput, liveUrl, githubUrl, isPublished }
 			});
 		}
 
@@ -43,7 +42,7 @@ export const actions: Actions = {
 			: [];
 
 		try {
-			await createProject({
+			const created = await createProject({
 				title,
 				slug,
 				tagline,
@@ -55,14 +54,14 @@ export const actions: Actions = {
 				images,
 				liveUrl,
 				githubUrl,
-				orderIndex,
 				isPublished
 			});
+			await revalidateProjectRoutes(url.origin, [created.slug]);
 		} catch (err) {
 			console.error('[Create Project Error]', err);
 			return fail(500, {
 				error: 'Failed to create project in database. Please ensure slug is unique.',
-				values: { title, slug, tagline, description, category, tier, status, techInput, liveUrl, githubUrl, orderIndex, isPublished }
+				values: { title, slug, tagline, description, category, tier, status, techInput, liveUrl, githubUrl, isPublished }
 			});
 		}
 

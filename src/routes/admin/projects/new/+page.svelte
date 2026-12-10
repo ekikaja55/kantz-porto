@@ -230,22 +230,14 @@
 			</div>
 
 			<div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-				<!-- Order Index -->
-				<div>
-					<label for="orderIndex" class="block text-xs font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-300">
-						Display Order Index
-					</label>
-					<input
-						type="number"
-						id="orderIndex"
-						name="orderIndex"
-						value={form?.values?.orderIndex ?? 10}
-						class="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white py-2 px-3 text-sm font-mono text-neutral-900 shadow-2xs focus:border-neutral-500 focus:outline-hidden dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-					/>
+				<!-- Display Order Note -->
+				<div class="rounded-lg border border-neutral-200/80 bg-neutral-50/70 px-3.5 py-2.5 text-xs text-neutral-600 dark:border-neutral-800 dark:bg-neutral-950/60 dark:text-neutral-400">
+					<span class="font-semibold text-neutral-800 dark:text-neutral-200">Display Order:</span>
+					New projects are automatically placed at position <span class="font-mono font-semibold">#1</span> (top). You can drag to reorder anytime in Projects Management.
 				</div>
 
 				<!-- Visibility -->
-				<div class="flex items-center pt-6">
+				<div class="flex items-center">
 					<label class="flex items-center gap-3 cursor-pointer">
 						<input
 							type="checkbox"

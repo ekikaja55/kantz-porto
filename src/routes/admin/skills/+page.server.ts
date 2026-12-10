@@ -1,5 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { getSkills, createSkill, updateSkill, deleteSkill } from '#lib/server/cms';
+import { revalidatePublicPages } from '#lib/server/cache';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async () => {
@@ -10,7 +11,7 @@ export const load: PageServerLoad = async () => {
 };
 
 export const actions: Actions = {
-	createSkill: async ({ request }) => {
+	createSkill: async ({ request, url }) => {
 		const formData = await request.formData();
 		const name = formData.get('name')?.toString().trim();
 		const category = formData.get('category')?.toString().trim() || 'languages';
@@ -26,6 +27,7 @@ export const actions: Actions = {
 				name,
 				orderIndex
 			});
+			await revalidatePublicPages(['/'], url.origin);
 			return { success: true };
 		} catch (err) {
 			console.error('[Create Skill Error]', err);
@@ -33,7 +35,7 @@ export const actions: Actions = {
 		}
 	},
 
-	updateSkill: async ({ request }) => {
+	updateSkill: async ({ request, url }) => {
 		const formData = await request.formData();
 		const id = formData.get('id')?.toString();
 		const name = formData.get('name')?.toString().trim();
@@ -50,6 +52,7 @@ export const actions: Actions = {
 				category,
 				orderIndex
 			});
+			await revalidatePublicPages(['/'], url.origin);
 			return { success: true };
 		} catch (err) {
 			console.error('[Update Skill Error]', err);
@@ -57,7 +60,7 @@ export const actions: Actions = {
 		}
 	},
 
-	deleteSkill: async ({ request }) => {
+	deleteSkill: async ({ request, url }) => {
 		const formData = await request.formData();
 		const id = formData.get('id')?.toString();
 
@@ -67,6 +70,7 @@ export const actions: Actions = {
 
 		try {
 			await deleteSkill(id);
+			await revalidatePublicPages(['/'], url.origin);
 			return { success: true };
 		} catch (err) {
 			console.error('[Delete Skill Error]', err);

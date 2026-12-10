@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { getProjectById, updateProject } from '#lib/server/projects';
+import { getProjectById, updateProject, revalidateProjectRoutes } from '#lib/server/projects';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async ({ params }) => {
@@ -16,7 +16,7 @@ export const load: PageServerLoad = async ({ params }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ params, request }) => {
+	default: async ({ params, request, url }) => {
 		const formData = await request.formData();
 
 		const title = formData.get('title')?.toString().trim();
@@ -54,7 +54,8 @@ export const actions: Actions = {
 			: [];
 
 		try {
-			await updateProject(params.id, {
+			const previous = await getProjectById(params.id);
+			const updated = await updateProject(params.id, {
 				title,
 				slug,
 				tagline,
@@ -69,6 +70,8 @@ export const actions: Actions = {
 				orderIndex,
 				isPublished
 			});
+			const extraSlugs = [previous?.slug, updated?.slug].filter((s): s is string => Boolean(s));
+			await revalidateProjectRoutes(url.origin, extraSlugs);
 		} catch (err) {
 			console.error('[Update Project Error]', err);
 			return fail(500, {

@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { auth } from '#lib/server/auth';
-import { checkLoginRateLimit } from '#lib/server/redis';
+import { auth, setAdminHintCookie } from '#lib/server/auth';
+import { checkLoginRateLimit, checkLoginAccountRateLimit } from '#lib/server/redis';
 import { ensureAdminUser } from '#lib/server/auth-seed';
 import { createLogger } from '#lib/utils/logger.ts';
 import type { PageServerLoad, Actions } from './$types';
@@ -26,7 +26,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 
 export const actions: Actions = {
 	default: async (event) => {
-		const { request, getClientAddress } = event;
+		const { request, cookies, getClientAddress } = event;
 		const formData = await request.formData();
 		const email = formData.get('email')?.toString().trim();
 		const password = formData.get('password')?.toString();
@@ -38,7 +38,7 @@ export const actions: Actions = {
 			});
 		}
 
-		// Security: rate limit login attempts via Upstash Redis
+		// Security: dual-layer rate limit (per-IP 5/15m + per-account 15/1h) via Upstash Redis
 		let clientIp = '127.0.0.1';
 		try {
 			clientIp =
@@ -48,10 +48,21 @@ export const actions: Actions = {
 			// Fallback to localhost if IP resolution fails
 		}
 
-		const rateLimit = await checkLoginRateLimit(clientIp);
-		if (!rateLimit.success) {
+		const [ipRateLimit, accountRateLimit] = await Promise.all([
+			checkLoginRateLimit(clientIp),
+			checkLoginAccountRateLimit(email)
+		]);
+
+		if (!ipRateLimit.success) {
 			return fail(429, {
-				error: 'Too many login attempts. Please wait 15 minutes before trying again.',
+				error: 'Too many login attempts from this IP. Please wait 15 minutes before trying again.',
+				email
+			});
+		}
+
+		if (!accountRateLimit.success) {
+			return fail(429, {
+				error: 'Too many login attempts for this account. Please wait up to 1 hour before trying again.',
 				email
 			});
 		}
@@ -61,6 +72,7 @@ export const actions: Actions = {
 				body: { email, password },
 				headers: request.headers
 			});
+			setAdminHintCookie(cookies);
 			log.info(`Admin successfully authenticated: ${email}`);
 		} catch (err) {
 			log.warn('Authentication failed for email:', email, err instanceof Error ? err.message : err);

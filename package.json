@@ -58,6 +58,8 @@
 		"vitest-browser-svelte": "^2.1.1"
 	},
 	"dependencies": {
+		"@dnd-kit/helpers": "^0.5.3",
+		"@dnd-kit/svelte": "^0.5.3",
 		"@fontsource-variable/geist": "^5.3.0",
 		"@fontsource-variable/plus-jakarta-sans": "^5.3.0",
 		"@fontsource/geist-mono": "^5.3.0",

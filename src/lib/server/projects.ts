@@ -1,8 +1,9 @@
 import { db } from './db';
 import { projects, type Project, type NewProject } from './db/schema';
 import { initialProjects } from './projects-seed';
-import { eq, asc, desc, and } from 'drizzle-orm';
+import { eq, asc, desc, and, gt, inArray, sql } from 'drizzle-orm';
 import { createLogger } from '#lib/utils/logger.ts';
+import { revalidatePublicPages } from '#lib/server/cache.ts';
 
 const log = createLogger('Projects');
 
@@ -117,8 +118,19 @@ export async function getProjectById(id: string): Promise<Project | null> {
 export async function createProject(
 	data: Omit<NewProject, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
 ): Promise<Project> {
-	const [inserted] = await db.insert(projects).values(data).returning();
-	return inserted;
+	return await db.transaction(async (tx) => {
+		// Single bulk SQL update shifts all existing projects down by 1 atomically
+		await tx.update(projects).set({
+			orderIndex: sql`${projects.orderIndex} + 1`
+		});
+
+		const [inserted] = await tx
+			.insert(projects)
+			.values({ ...data, orderIndex: 1 })
+			.returning();
+
+		return inserted;
+	});
 }
 
 export async function updateProject(id: string, data: Partial<NewProject>): Promise<Project | null> {
@@ -131,11 +143,24 @@ export async function updateProject(id: string, data: Partial<NewProject>): Prom
 }
 
 export async function deleteProject(id: string): Promise<boolean> {
-	const [deleted] = await db
-		.delete(projects)
-		.where(eq(projects.id, id))
-		.returning({ id: projects.id });
-	return !!deleted;
+	return await db.transaction(async (tx) => {
+		const [deleted] = await tx
+			.delete(projects)
+			.where(eq(projects.id, id))
+			.returning({ id: projects.id, orderIndex: projects.orderIndex });
+
+		if (!deleted) return false;
+
+		// Single bulk SQL update closes the order gap below the deleted project
+		await tx
+			.update(projects)
+			.set({
+				orderIndex: sql`${projects.orderIndex} - 1`
+			})
+			.where(gt(projects.orderIndex, deleted.orderIndex));
+
+		return true;
+	});
 }
 
 export async function toggleProjectPublished(id: string): Promise<Project | null> {
@@ -169,23 +194,99 @@ export async function reorderProject(id: string, direction: 'up' | 'down'): Prom
 		const [moved] = reordered.splice(index, 1);
 		reordered.splice(targetIndex, 0, moved);
 
-		await db.transaction(async (tx) => {
-			for (let i = 0; i < reordered.length; i++) {
-				const p = reordered[i];
-				const newOrder = i + 1;
-				if (p.orderIndex !== newOrder) {
-					await tx
-						.update(projects)
-						.set({ orderIndex: newOrder, updatedAt: new Date() })
-						.where(eq(projects.id, p.id));
-				}
-			}
-		});
+		const changed = reordered
+			.map((p, i) => ({ id: p.id, currentOrder: p.orderIndex, nextOrder: i + 1 }))
+			.filter((entry) => entry.currentOrder !== entry.nextOrder);
+
+		if (changed.length > 0) {
+			const now = new Date();
+			const cases = sql.join(
+				changed.map(({ id: rowId, nextOrder }) => sql`WHEN ${projects.id} = ${rowId} THEN ${nextOrder}`),
+				sql` `
+			);
+			await db
+				.update(projects)
+				.set({
+					orderIndex: sql`CASE ${cases} ELSE ${projects.orderIndex} END`,
+					updatedAt: now
+				})
+				.where(
+					inArray(
+						projects.id,
+						changed.map((c) => c.id)
+					)
+				);
+		}
 
 		log.info(`Reordered project ${id} ${direction} (from pos ${index + 1} to ${targetIndex + 1})`);
 		return true;
 	} catch (error) {
 		log.warn('Reorder Project Error:', error);
+		return false;
+	}
+}
+
+export async function saveProjectOrder(orderedIds: readonly string[]): Promise<boolean> {
+	if (orderedIds.length === 0) return false;
+	const uniqueIds = new Set(orderedIds);
+	if (uniqueIds.size !== orderedIds.length) return false;
+
+	try {
+		await seedProjectsIfEmpty();
+
+		return await db.transaction(async (tx) => {
+			const all = await tx
+				.select({ id: projects.id, orderIndex: projects.orderIndex })
+				.from(projects);
+
+			if (all.length !== orderedIds.length) {
+				log.warn(
+					`Save project order rejected: expected ${all.length} ids, received ${orderedIds.length}`
+				);
+				return false;
+			}
+
+			const existingById = new Map(all.map((row) => [row.id, row.orderIndex]));
+			const changed: { id: string; nextOrder: number }[] = [];
+
+			for (let i = 0; i < orderedIds.length; i++) {
+				const id = orderedIds[i];
+				const currentOrder = existingById.get(id);
+				if (currentOrder === undefined) {
+					log.warn(`Save project order rejected: unknown project id ${id}`);
+					return false;
+				}
+				const nextOrder = i + 1;
+				if (currentOrder !== nextOrder) {
+					changed.push({ id, nextOrder });
+				}
+			}
+
+			if (changed.length > 0) {
+				const now = new Date();
+				const cases = sql.join(
+					changed.map(({ id, nextOrder }) => sql`WHEN ${projects.id} = ${id} THEN ${nextOrder}`),
+					sql` `
+				);
+				await tx
+					.update(projects)
+					.set({
+						orderIndex: sql`CASE ${cases} ELSE ${projects.orderIndex} END`,
+						updatedAt: now
+					})
+					.where(
+						inArray(
+							projects.id,
+							changed.map((c) => c.id)
+						)
+					);
+			}
+
+			log.info(`Saved batch project order for ${orderedIds.length} projects`);
+			return true;
+		});
+	} catch (error) {
+		log.warn('Save Project Order Error:', error);
 		return false;
 	}
 }
@@ -209,4 +310,17 @@ export async function getProjectSlugs(): Promise<{ slug: string; title: string }
 	return initialProjects
 		.filter((p) => p.isPublished)
 		.map((p) => ({ slug: p.slug, title: p.title }));
+}
+
+export async function revalidateProjectRoutes(
+	originOverride?: string,
+	extraSlugs: readonly string[] = []
+): Promise<void> {
+	const slugs = await getProjectSlugs();
+	const paths = [
+		'/',
+		...slugs.map((s) => `/projects/${s.slug}`),
+		...extraSlugs.filter(Boolean).map((slug) => `/projects/${slug}`)
+	];
+	await revalidatePublicPages(paths, originOverride);
 }

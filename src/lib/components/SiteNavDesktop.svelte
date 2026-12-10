@@ -116,11 +116,11 @@
 							onclick={closeSidebar}
 							class="group flex items-baseline justify-between border-b border-line px-3 py-4 text-fg transition-colors hover:bg-surface"
 						>
-							<span class="font-display text-3xl leading-none tracking-tight text-accent">
+							<span class="font-display text-3xl leading-none tracking-tight">
 								Dashboard
 							</span>
-							<span class="font-mono text-xs tracking-widest text-accent">
-								CMS
+							<span class="font-mono text-xs tracking-widest text-muted group-hover:text-accent">
+								05
 							</span>
 						</a>
 					{/if}
@@ -220,35 +220,23 @@
 						{link.num}
 					</a>
 				{/each}
+				{#if isAuthenticated}
+					<a
+						href={adminUrl}
+						tabindex={hidden ? -1 : 0}
+						title="Dashboard"
+						aria-label="05 Dashboard"
+						class="grid size-12 place-items-center font-mono text-[0.8rem] tracking-wider text-muted transition-colors hover:bg-surface hover:text-fg"
+					>
+						05
+					</a>
+				{/if}
 			</nav>
 
 			<div class="flex w-full flex-col items-center gap-3">
 				<span class="font-mono text-xs font-medium tabular-nums tracking-wider text-fg">
 					{pct}%
 				</span>
-				{#if isAuthenticated}
-					<a
-						href={adminUrl}
-						tabindex={hidden ? -1 : 0}
-						title="Admin Dashboard"
-						aria-label="Admin Dashboard"
-						class="grid size-12 place-items-center border border-accent/70 text-accent transition-colors hover:border-accent hover:bg-accent hover:!text-canvas"
-					>
-						<svg
-							viewBox="0 0 20 20"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.5"
-							class="size-4.5"
-							aria-hidden="true"
-						>
-							<rect x="3" y="3" width="5.5" height="5.5" />
-							<rect x="11.5" y="3" width="5.5" height="5.5" />
-							<rect x="3" y="11.5" width="5.5" height="5.5" />
-							<rect x="11.5" y="11.5" width="5.5" height="5.5" />
-						</svg>
-					</a>
-				{/if}
 				<a
 					href={PROFILE.cv.en}
 					download

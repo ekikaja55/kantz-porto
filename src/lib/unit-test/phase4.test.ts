@@ -6,7 +6,8 @@ import {
 	updateProject,
 	deleteProject,
 	toggleProjectPublished,
-	reorderProject
+	reorderProject,
+	saveProjectOrder
 } from '../server/projects';
 import { ensureAdminUser } from '../server/auth-seed';
 
@@ -50,6 +51,7 @@ describe('Phase 4: Admin Portal & Dynamic CMS Helpers', () => {
 		expect(created).toBeDefined();
 		expect(created.id).toBeDefined();
 		expect(created.slug).toBe(testSlug);
+		expect(created.orderIndex).toBe(1);
 		expect(created.isPublished).toBe(false);
 
 		// 2. Update
@@ -71,7 +73,7 @@ describe('Phase 4: Admin Portal & Dynamic CMS Helpers', () => {
 		// 5. Verify Deletion
 		const verifyDeleted = await getProjectById(created.id);
 		expect(verifyDeleted).toBeNull();
-	});
+	}, 15000);
 
 	it('ensures admin seeding logic executes safely', async () => {
 		const result = await ensureAdminUser();
@@ -106,5 +108,33 @@ describe('Phase 4: Admin Portal & Dynamic CMS Helpers', () => {
 		// Boundary test: moving first project up should succeed gracefully (noop)
 		const boundaryResult = await reorderProject(firstId, 'up');
 		expect(boundaryResult).toBe(true);
+	}, 15000);
+
+	it('saves full batch project order atomically and rejects invalid payloads', async () => {
+		const original = await getAdminProjects();
+		expect(original.length).toBeGreaterThanOrEqual(2);
+
+		const originalIds = original.map((p) => p.id);
+		const swappedIds = [originalIds[1], originalIds[0], ...originalIds.slice(2)];
+
+		// Invalid payloads must be rejected
+		expect(await saveProjectOrder([])).toBe(false);
+		expect(await saveProjectOrder([originalIds[0]])).toBe(false);
+		expect(await saveProjectOrder([originalIds[0], originalIds[0], ...originalIds.slice(2)])).toBe(
+			false
+		);
+
+		// Valid batch reorder
+		expect(await saveProjectOrder(swappedIds)).toBe(true);
+		const afterSwap = await getAdminProjects();
+		expect(afterSwap[0].id).toBe(originalIds[1]);
+		expect(afterSwap[0].orderIndex).toBe(1);
+		expect(afterSwap[1].id).toBe(originalIds[0]);
+		expect(afterSwap[1].orderIndex).toBe(2);
+
+		// Restore original order
+		expect(await saveProjectOrder(originalIds)).toBe(true);
+		const restored = await getAdminProjects();
+		expect(restored.map((p) => p.id)).toEqual(originalIds);
 	}, 15000);
 });

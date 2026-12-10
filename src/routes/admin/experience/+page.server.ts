@@ -5,6 +5,7 @@ import {
 	updateExperience,
 	deleteExperience
 } from '#lib/server/cms';
+import { revalidatePublicPages } from '#lib/server/cache';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async () => {
@@ -15,7 +16,7 @@ export const load: PageServerLoad = async () => {
 };
 
 export const actions: Actions = {
-	createExperience: async ({ request }) => {
+	createExperience: async ({ request, url }) => {
 		const formData = await request.formData();
 		const period = formData.get('period')?.toString().trim();
 		const company = formData.get('company')?.toString().trim();
@@ -44,6 +45,7 @@ export const actions: Actions = {
 				highlights,
 				orderIndex
 			});
+			await revalidatePublicPages(['/'], url.origin);
 			return { success: true };
 		} catch (err) {
 			console.error('[Create Experience Error]', err);
@@ -51,7 +53,7 @@ export const actions: Actions = {
 		}
 	},
 
-	updateExperience: async ({ request }) => {
+	updateExperience: async ({ request, url }) => {
 		const formData = await request.formData();
 		const id = formData.get('id')?.toString();
 		const period = formData.get('period')?.toString().trim();
@@ -81,6 +83,7 @@ export const actions: Actions = {
 				highlights,
 				orderIndex
 			});
+			await revalidatePublicPages(['/'], url.origin);
 			return { success: true };
 		} catch (err) {
 			console.error('[Update Experience Error]', err);
@@ -88,7 +91,7 @@ export const actions: Actions = {
 		}
 	},
 
-	deleteExperience: async ({ request }) => {
+	deleteExperience: async ({ request, url }) => {
 		const formData = await request.formData();
 		const id = formData.get('id')?.toString();
 
@@ -98,6 +101,7 @@ export const actions: Actions = {
 
 		try {
 			await deleteExperience(id);
+			await revalidatePublicPages(['/'], url.origin);
 			return { success: true };
 		} catch (err) {
 			console.error('[Delete Experience Error]', err);

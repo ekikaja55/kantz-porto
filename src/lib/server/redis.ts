@@ -27,6 +27,19 @@ export const loginRateLimiter = redis
 		})
 	: null;
 
+/**
+ * Second-layer account-wide sliding window (15 attempts / 1 hour per email across all IPs)
+ * to mitigate distributed multi-IP brute-force attacks without adding CAPTCHA friction.
+ */
+export const loginAccountRateLimiter = redis
+	? new Ratelimit({
+			redis,
+			limiter: Ratelimit.slidingWindow(15, '1 h'),
+			analytics: true,
+			prefix: 'ratelimit:login:account'
+		})
+	: null;
+
 export async function checkLoginRateLimit(identifier: string) {
 	if (!loginRateLimiter) {
 		return { success: true, remaining: 5, reset: 0 };
@@ -40,6 +53,28 @@ export async function checkLoginRateLimit(identifier: string) {
 		};
 	} catch (error) {
 		log.error('Error checking rate limit:', error);
+		// Gracefully allow on unexpected redis connection error so auth is not completely hard-locked
+		return { success: true, remaining: 1, reset: 0 };
+	}
+}
+
+export async function checkLoginAccountRateLimit(email: string) {
+	if (!loginAccountRateLimiter) {
+		return { success: true, remaining: 15, reset: 0 };
+	}
+	const normalizedEmail = email.trim().toLowerCase();
+	if (!normalizedEmail) {
+		return { success: true, remaining: 15, reset: 0 };
+	}
+	try {
+		const result = await loginAccountRateLimiter.limit(normalizedEmail);
+		return {
+			success: result.success,
+			remaining: result.remaining,
+			reset: result.reset
+		};
+	} catch (error) {
+		log.error('Error checking account login rate limit:', error);
 		// Gracefully allow on unexpected redis connection error so auth is not completely hard-locked
 		return { success: true, remaining: 1, reset: 0 };
 	}
