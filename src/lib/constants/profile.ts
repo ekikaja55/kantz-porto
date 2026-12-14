@@ -32,7 +32,7 @@ export const PROFILE: ProfileData = {
   photo: "/profile.jpeg",
   education: {
     institution: "Institut Sains dan Teknologi Terpadu Surabaya (ISTTS)",
-    status: "Final Year Undergraduate",
+    status: "Final-Year Diploma 3 (Information Systems)",
     website: "https://istts.ac.id/",
   },
   roles: [
@@ -55,7 +55,7 @@ export const PROFILE: ProfileData = {
     username: "ekikaja55",
     link: "https://github.com/ekikaja55",
   },
-  bio: "Final-year computer science undergraduate at ISTTS Surabaya, coding instructor, and freelance full-stack engineer specializing in performant web architecture with SvelteKit, TypeScript, and PostgreSQL.",
+  bio: "Final-year Diploma 3 Information Systems student at ISTTS Surabaya, coding instructor, and freelance full-stack engineer specializing in performant web architecture with SvelteKit, TypeScript, and PostgreSQL.",
   cv: {
     en: "/cv/Rizki-Arkant-Pratama-CV-EN.pdf",
     id: "/cv/Rizki-Arkant-Pratama-CV-ID.pdf",
